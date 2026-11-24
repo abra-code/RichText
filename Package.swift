@@ -12,11 +12,14 @@
 // (Gtk/: the document in one GtkTextView). The Apple renderer (TextKit, SwiftUI, AppKit/UIKit) and the RTF
 // serializer are not compiled; GTK programs take HTML.
 //
+// On Windows the same platform-independent layers are built, with no renderer and no dependency: a WinUI view
+// needs ActionUI's WinUI shim, so ActionUI's RichText add-on draws the model there.
+//
 // See Private/ios-richtext-view-design.md for the investigation and the phased plan (P0-P6).
 
 import PackageDescription
 
-#if os(Linux)
+#if os(Linux) || os(Windows)
 import Foundation
 
 // Every path under `target` except those in `kept` and the folders that lead to them: an exclude list that
@@ -43,9 +46,8 @@ func excludingAllBut(_ kept: [String], in target: String) -> [String] {
     return walk("")
 }
 
-// The platform-independent sources and the GTK renderer (Gtk/), the only ones built on Linux.
-let portableSources = [
-    "Gtk",
+// The platform-independent sources, built on Linux (with the GTK renderer, Gtk/) and on Windows.
+let independentSources = [
     "Markdown",
     "Model/RichTextDocument+BaseURL.swift",
     "Model/RichTextModel.swift",
@@ -59,18 +61,22 @@ let portableSources = [
     "Serialization/RichTextInlineImage.swift",
     "Serialization/RichTextMarkdownSerializer.swift",
 ]
-// The tests of those sources (their Apple-only cases are behind #if !os(Linux)) and of the GTK renderer.
-let portableTests = [
-    "Gtk",
+// Their tests (the Apple-only cases are behind #if !os(Linux) && !os(Windows)). The search tests are of the
+// Linux search engine (Gtk/), and stay on Linux.
+let independentTests = [
     "RichTextAccessibilityTests.swift",
     "RichTextBaseURLTests.swift",
     "RichTextFixtureEmitterTests.swift",
     "RichTextMarkdownParserTests.swift",
-    "RichTextSearchTests.swift",
     "RichTextSerializerTests.swift",
     "RichTextSyntaxHighlighterTests.swift",
     "RichTextURLPolicyTests.swift",
 ]
+#endif
+
+#if os(Linux)
+let portableSources = ["Gtk"] + independentSources
+let portableTests = ["Gtk", "RichTextSearchTests.swift"] + independentTests
 
 let package = Package(
     name: "RichText",
@@ -95,6 +101,26 @@ let package = Package(
             dependencies: ["RichText", "CRichTextGtk"],
             exclude: excludingAllBut(portableTests, in: "Tests/RichTextTests"),
             sources: portableTests
+        ),
+    ]
+)
+#elseif os(Windows)
+let package = Package(
+    name: "RichText",
+    products: [
+        .library(name: "RichText", targets: ["RichText"]),
+    ],
+    targets: [
+        .target(
+            name: "RichText",
+            exclude: excludingAllBut(independentSources, in: "Sources/RichText"),
+            sources: independentSources
+        ),
+        .testTarget(
+            name: "RichTextTests",
+            dependencies: ["RichText"],
+            exclude: excludingAllBut(independentTests, in: "Tests/RichTextTests"),
+            sources: independentTests
         ),
     ]
 )

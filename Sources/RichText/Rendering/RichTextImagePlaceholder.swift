@@ -11,7 +11,7 @@ import Foundation
 #endif
 
 /// Why an image that is not loaded is not being fetched (see RichTextRemoteImages).
-enum RichTextImageHold: Equatable {
+public enum RichTextImageHold: Equatable, Sendable {
     /// Not held: loading, failed, or about to load.
     case none
     /// A remote image under `.onClick`: fetched when the user clicks (taps) its placeholder.
@@ -20,9 +20,9 @@ enum RichTextImageHold: Equatable {
     case off
 }
 
-enum RichTextImagePlaceholder {
+public enum RichTextImagePlaceholder {
     /// The placeholder's text. `action` is the verb of the click that loads a held image ("Click", "Tap").
-    static func label(alt: String, url: URL?, failed: Bool, hold: RichTextImageHold, action: String) -> String {
+    public static func label(alt: String, url: URL?, failed: Bool, hold: RichTextImageHold, action: String) -> String {
         // The host as written, percent escapes kept: a decoded host could show an escaped "/" or line break
         // and pass one domain off as another.
         let host = url?.host(percentEncoded: true) ?? "the web"

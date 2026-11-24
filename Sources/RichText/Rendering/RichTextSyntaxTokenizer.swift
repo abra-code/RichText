@@ -12,23 +12,23 @@
 // carries its range both in UTF-16 units (NSString, TextKit) and in Unicode scalars (GtkTextBuffer's character
 // offsets).
 
-enum RichTextSyntaxHighlighter {
-    enum TokenType {
+public enum RichTextSyntaxHighlighter {
+    public enum TokenType: Sendable {
         case comment
         case string
         case number
         case keyword
     }
 
-    struct Token {
-        let utf16Range: Range<Int>    // UTF-16 offsets into the original code string
-        let scalarRange: Range<Int>   // Unicode scalar offsets into the same string
-        let type: TokenType
+    public struct Token: Sendable {
+        public let utf16Range: Range<Int>    // UTF-16 offsets into the original code string
+        public let scalarRange: Range<Int>   // Unicode scalar offsets into the same string
+        public let type: TokenType
     }
 
     // MARK: - Lexer
 
-    static func tokenize(_ code: String, profile: SyntaxProfile) -> [Token] {
+    public static func tokenize(_ code: String, profile: SyntaxProfile) -> [Token] {
         if profile.isPlain {
             return []
         }
@@ -204,7 +204,7 @@ private final class Scanner {
 
 // MARK: - Language profiles
 
-struct SyntaxProfile {
+public struct SyntaxProfile: Sendable {
     var lineComments: [String]
     var blockComment: (open: String, close: String)?
     var stringDelimiters: Set<Character>
@@ -215,9 +215,9 @@ struct SyntaxProfile {
     /// No highlighting at all: a block with no language, or a plain-text one.
     var isPlain = false
 
-    static let plain = SyntaxProfile(lineComments: [], blockComment: nil, stringDelimiters: [], keywords: [], isPlain: true)
+    public static let plain = SyntaxProfile(lineComments: [], blockComment: nil, stringDelimiters: [], keywords: [], isPlain: true)
 
-    static func profile(for language: String?) -> SyntaxProfile {
+    public static func profile(for language: String?) -> SyntaxProfile {
         let key = trimmingWhitespace((language ?? "").lowercased())
         switch key {
         case "", "text", "txt", "plain", "plaintext":

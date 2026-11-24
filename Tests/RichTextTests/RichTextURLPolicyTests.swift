@@ -44,7 +44,7 @@ final class RichTextURLPolicyTests: XCTestCase {
 
     // MARK: - Render boundary (attributed string, Apple platforms)
 
-    #if !os(Linux)
+    #if !os(Linux) && !os(Windows)
     func testJavascriptLinkIsNotTappable() {
         let doc = RichTextDocument(blocks: [.paragraph([.link(text: [.text("tap")], url: "javascript:alert(1)")])])
         let attributed = RichTextAttributedString.make(doc)

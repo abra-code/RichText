@@ -86,7 +86,7 @@ final class RichTextSerializerTests: XCTestCase {
     }
 
     // RTF is built on Apple platforms only: GTK programs take HTML.
-    #if !os(Linux)
+    #if !os(Linux) && !os(Windows)
     func testRTFContainsRealTableAndStyles() {
         let rtf = RichTextRTFSerializer.string(from: richDoc)
         for needle in ["\\rtf1", "\\trowd", "\\cellx", "\\intbl", "\\cell", "\\row", "HYPERLINK"] {
@@ -113,7 +113,7 @@ final class RichTextSerializerTests: XCTestCase {
         XCTAssertFalse(html.contains("javascript:"), "javascript: url must not survive into HTML")
     }
 
-    #if !os(Linux)
+    #if !os(Linux) && !os(Windows)
     func testRTFJavascriptLinkHasNoHyperlink() {
         let doc = RichTextDocument(blocks: [.paragraph([.link(text: [.text("click")], url: "javascript:alert(1)")])])
         let rtf = RichTextRTFSerializer.string(from: doc)
@@ -181,7 +181,7 @@ final class RichTextSerializerTests: XCTestCase {
 
     // MARK: - RTF non-BMP (astral) escaping
 
-    #if !os(Linux)
+    #if !os(Linux) && !os(Windows)
     func testRTFEmojiEmitsSurrogatePair() {
         // U+1F600 has no single RTF escape word; it must become the UTF-16 surrogate pair D83D DE00, each as a
         // signed \u word (-10179 and -8704), instead of collapsing to a bare '?'.

@@ -102,7 +102,7 @@ final class RichTextSyntaxHighlighterTests: XCTestCase {
 
     // MARK: - Applying colors (Apple platforms)
 
-    #if !os(Linux)
+    #if !os(Linux) && !os(Windows)
     func testAppliesColorThroughBuilder() {
         let doc = RichTextDocument(markdown: "```swift\nreturn 0\n```")
         let attributed = RichTextAttributedString.make(doc, theme: .default)
