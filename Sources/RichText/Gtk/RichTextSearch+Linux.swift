@@ -270,7 +270,9 @@ public enum RichTextSearch {
 
         var result: [Range<Int>] = []
         var cursor = 0   // folded scalar index
-        searched.withCString { text in
+        // The pattern is kept to the last match: another thread replacing the cache entry must not free it while
+        // GLib matches with it.
+        withExtendedLifetime(regex) { searched.withCString { text in
             while cursor < folded.scalars.count {
                 if let limit = options.limit, result.count >= limit {
                     break
@@ -305,7 +307,7 @@ public enum RichTextSearch {
                     cursor = start + 1
                 }
             }
-        }
+        } }
         return result
     }
 
@@ -470,6 +472,8 @@ public enum RichTextSearch {
             out += "..."
         }
         let finalStart = innerStart ?? 0
-        return (out, finalStart..<max(finalStart, finalEnd))
+        // A match of only whitespace or placeholders after a space ("foo  " for " $") ends before it starts,
+        // past the snippet's last scalar: an empty range at 0, as the Apple engine has it.
+        return (out, finalStart <= finalEnd ? finalStart..<finalEnd : 0..<0)
     }
 }

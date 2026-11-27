@@ -13,7 +13,8 @@
 // serializer are not compiled; GTK programs take HTML.
 //
 // On Windows the same platform-independent layers are built, with no renderer and no dependency: a WinUI view
-// needs ActionUI's WinUI shim, so ActionUI's RichText add-on draws the model there.
+// needs ActionUI's WinUI shim, so ActionUI's RichText add-on draws the model there. The find engine is built there
+// too (Windows/: over Windows' own ICU, icu.dll), with the search tests.
 //
 // See Private/ios-richtext-view-design.md for the investigation and the phased plan (P0-P6).
 
@@ -62,7 +63,7 @@ let independentSources = [
     "Serialization/RichTextMarkdownSerializer.swift",
 ]
 // Their tests (the Apple-only cases are behind #if !os(Linux) && !os(Windows)). The search tests are of the
-// Linux search engine (Gtk/), and stay on Linux.
+// platform's find engine (Gtk/ on Linux, Windows/ on Windows), added per platform below.
 let independentTests = [
     "RichTextAccessibilityTests.swift",
     "RichTextBaseURLTests.swift",
@@ -105,6 +106,10 @@ let package = Package(
     ]
 )
 #elseif os(Windows)
+// The find engine over Windows' ICU, and its tests (the Linux engine's, reporting UTF-16 as on Apple platforms).
+let windowsSources = independentSources + ["Windows"]
+let windowsTests = independentTests + ["RichTextSearchTests.swift"]
+
 let package = Package(
     name: "RichText",
     products: [
@@ -113,14 +118,14 @@ let package = Package(
     targets: [
         .target(
             name: "RichText",
-            exclude: excludingAllBut(independentSources, in: "Sources/RichText"),
-            sources: independentSources
+            exclude: excludingAllBut(windowsSources, in: "Sources/RichText"),
+            sources: windowsSources
         ),
         .testTarget(
             name: "RichTextTests",
             dependencies: ["RichText"],
-            exclude: excludingAllBut(independentTests, in: "Tests/RichTextTests"),
-            sources: independentTests
+            exclude: excludingAllBut(windowsTests, in: "Tests/RichTextTests"),
+            sources: windowsTests
         ),
     ]
 )
@@ -143,7 +148,7 @@ let package = Package(
         .target(
             name: "RichText",
             dependencies: [.product(name: "AsyncImageCache", package: "AsyncImageCache")],
-            exclude: ["Gtk"]   // the Linux renderer
+            exclude: ["Gtk", "Windows"]   // the Linux renderer, the Windows find engine
         ),
         .testTarget(name: "RichTextTests", dependencies: ["RichText"], exclude: ["Gtk"]),
     ]

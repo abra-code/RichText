@@ -7,13 +7,17 @@
 import XCTest
 @testable import RichText
 
-#if os(Linux)
+#if os(Linux) || os(Windows)
 // The expectations are UTF-16 ranges, as the Apple engine reports them; the Linux engine reports characters
-// (Unicode scalars, GtkTextBuffer offsets), converted here so both engines meet the same expectations.
+// (Unicode scalars, GtkTextBuffer offsets), converted here so both engines meet the same expectations. The
+// Windows engine reports UTF-16 ranges, as a Range.
 struct NSRange: Equatable {
     var location: Int
     var length: Int
 }
+#endif
+
+#if os(Linux)
 
 private func utf16Range(_ range: Range<Int>, in text: String) -> NSRange {
     let scalars = Array(text.unicodeScalars)
@@ -28,6 +32,10 @@ final class RichTextSearchTests: XCTestCase {
     private func ranges(_ text: String, _ query: String, _ options: RichTextSearchOptions = .default) -> [NSRange] {
         #if os(Linux)
         return RichTextSearch.matches(in: text, query: query, options: options).map { utf16Range($0.range, in: text) }
+        #elseif os(Windows)
+        return RichTextSearch.matches(in: text, query: query, options: options).map {
+            NSRange(location: $0.range.lowerBound, length: $0.range.count)
+        }
         #else
         return RichTextSearch.matches(in: text, query: query, options: options).map(\.range)
         #endif
@@ -37,6 +45,8 @@ final class RichTextSearchTests: XCTestCase {
     private func inSnippet(_ match: RichTextMatch) -> String {
         #if os(Linux)
         return String(String.UnicodeScalarView(Array(match.snippet.unicodeScalars)[match.rangeInSnippet]))
+        #elseif os(Windows)
+        return String(decoding: Array(match.snippet.utf16)[match.rangeInSnippet], as: UTF16.self)
         #else
         return (match.snippet as NSString).substring(with: match.rangeInSnippet)
         #endif
@@ -48,6 +58,8 @@ final class RichTextSearchTests: XCTestCase {
         }
         #if os(Linux)
         return utf16Range(match.rangeInSnippet, in: match.snippet)
+        #elseif os(Windows)
+        return NSRange(location: match.rangeInSnippet.lowerBound, length: match.rangeInSnippet.count)
         #else
         return match.rangeInSnippet
         #endif
@@ -230,6 +242,15 @@ final class RichTextSearchTests: XCTestCase {
         XCTAssertEqual(inSnippet(match!), "needle")
     }
 
+    func testSnippetOfAWhitespaceMatchAfterASpaceIsEmpty() {
+        // " $" matches the space before the newline; the snippet collapses it away, so the match is an empty range
+        // at the start rather than one past the snippet's end.
+        let match = RichTextSearch.matches(in: "foo  \nbar", query: " $",
+                                           options: RichTextSearchOptions(regularExpression: true)).first
+        XCTAssertEqual(match?.snippet, "foo")
+        XCTAssertEqual(snippetRange(match), NSRange(location: 0, length: 0))
+    }
+
     func testSnippetDropsAttachmentPlaceholders() {
         let text = "see \u{FFFC} the chart"
         let match = RichTextSearch.matches(in: text, query: "chart").first
@@ -238,7 +259,7 @@ final class RichTextSearchTests: XCTestCase {
 
     // MARK: - Rendered documents (Apple platforms; on Linux the rendered text is the GTK view's)
 
-    #if !os(Linux)
+    #if !os(Linux) && !os(Windows)
     func testMatchAcrossInlineRuns() {
         // "un**believ**able": the rendered string is one word, so a query spanning the bold run matches.
         let document = RichTextDocument(markdown: "un**believ**able")

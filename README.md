@@ -1,6 +1,6 @@
 # RichText
 
-Cross-platform (iOS / iPadOS / macOS / visionOS, and GTK 4 on Linux) component that renders a whole rich
+Cross-platform (iOS / iPadOS / macOS / visionOS, and GTK 4 on Linux; the model and find on Windows) component that renders a whole rich
 document - headings, paragraphs, code blocks, block quotes, lists, GFM tables, inline styling, links -
 into **one native text view**, so the entire document is **selectable and copyable as a single unit**.
 Copy is **table-aware** (RTF / HTML / Markdown) so content round-trips into TextEdit / Notes / Word even
@@ -64,6 +64,12 @@ On Linux the same `RichText` module builds over GTK 4 (`gtk4`, through pkg-confi
 - **Tables:** a long last cell grows to the view's width and wraps there, its wrapped lines under its column, as macOS's tables use the width; the other cells stay single lines (macOS's native tables wrap them too).
 
 `Demo/Linux` is a small GTK program with a sample document, local and remote images, the shared Markdown fixtures, the find bar, the remote-image policy and copy as rich text: `cd Demo/Linux && swift run RichTextDemo`.
+
+## Windows
+
+On Windows the platform-independent layers build over FoundationEssentials with no dependency: the model, the Markdown parser, the URL policy, the HTML and Markdown serializers, the syntax tokenizer and the accessibility text. There is no renderer in the package: a WinUI view needs a WinUI host's own layer, so ActionUI's RichText add-on draws the model there.
+
+- **Find:** `RichTextSearch` on Windows has the same options and rules as on Linux, over Windows' own ICU (`icu.dll` in System32, Windows 10 1903 and later): normalization, full case folding, and ICU's regular expressions, the engine NSRegularExpression runs on Apple platforms. Ranges are in UTF-16, as on Apple platforms, which is how a WinUI RichTextBlock counts its text positions. Without `icu.dll`, literal matching folds ASCII only and a regular expression matches nothing.
 
 ## How it works
 
@@ -140,4 +146,5 @@ then asserts *"text container must already have a layout manager."* `RichText` k
 - `Sources/RichText/Serialization/` - RTF / HTML / Markdown writers + the pasteboard helper.
 - `Tests/RichTextTests/` - parser + serializer tests.
 - `Sources/RichText/Gtk/` - the Linux renderer, find, clipboard and the Linux find engine.
+- `Sources/RichText/Windows/` - the Windows find engine.
 - `Demo/` - a multiplatform demo app (xcodegen); `Demo/Linux` is the GTK demo (a SwiftPM package).
