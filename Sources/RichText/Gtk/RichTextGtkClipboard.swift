@@ -58,7 +58,7 @@ public enum RichTextGtkClipboard {
         }
         let width = Double(original.pixelSize.width)
         let height = Double(original.pixelSize.height)
-        let cap = RichTextGtkImageSlot.maxWidth
+        let cap = RichTextGtkImageSlot.decodeMaxWidth   // as on Apple platforms: copied at its natural size
         let scale = width > cap ? cap / width : 1
         return RichTextInlineImage(data: original.data, format: format,
                                    displaySize: RichTextImageSize(width: width * scale, height: (height * scale).rounded()))

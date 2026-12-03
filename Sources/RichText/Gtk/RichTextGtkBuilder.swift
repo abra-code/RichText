@@ -62,6 +62,10 @@ struct RichTextGtkImage {
     let offset: Int
     let alt: String
     let url: URL?
+    /// The left margin of its paragraph: the image has the view's width less this (RichTextGtkImageSlot).
+    let indent: Double
+    /// In a table cell, whose width is set when the table is built: the image keeps a fixed cap.
+    let inTableCell: Bool
 }
 
 @MainActor
@@ -77,6 +81,9 @@ final class RichTextGtkBuilder {
     private var spacerEnd: Int?
     private(set) var links: [RichTextGtkLink] = []
     private(set) var images: [RichTextGtkImage] = []
+    // The left margin of the paragraph being built, and whether a table cell is: what an image there records.
+    private var imageIndent = 0.0
+    private var inTableCell = false
     private(set) var decorations: [RichTextGtkDecoration] = []
     // The innermost block quote's bar position while its blocks are appended (each paragraph gets the bar).
     private var quoteBarX: Double?
@@ -149,6 +156,7 @@ final class RichTextGtkBuilder {
         switch block {
         case .heading(let level, let inlines):
             let start = offset
+            imageIndent = indent
             appendInlines(inlines, style: InlineStyle(bold: true, secondary: secondary, heading: level))
             let scale = Self.headingScale[min(max(level, 1), Self.headingScale.count) - 1]
             noteWidth(indent + measure(inlines, bold: true, scale: scale))
@@ -157,6 +165,7 @@ final class RichTextGtkBuilder {
 
         case .paragraph(let inlines):
             let start = offset
+            imageIndent = indent
             appendInlines(inlines, style: InlineStyle(secondary: secondary))
             noteWidth(indent + measure(inlines, bold: false))
             paragraphEnd(start: start, tags: [marginTag(left: indent)], below: theme.blockSpacing)
@@ -253,6 +262,7 @@ final class RichTextGtkBuilder {
         let start = offset
         insert(marker)
         apply(secondaryTag(), from: start, to: offset)
+        imageIndent = indent + Double(theme.indentStep)   // after the marker: the list tag hangs its lines there
         insert("\t")
         appendInlines(inlines, style: InlineStyle(secondary: secondary))
         noteWidth(indent + Double(theme.indentStep) + measure(inlines, bold: false))
@@ -283,6 +293,7 @@ final class RichTextGtkBuilder {
             edges.append(edges[edges.count - 1] + padding * 2 + width)
         }
         noteWidth(edges[edges.count - 1])
+        imageIndent = indent
         let tabs = tableTabs(edges: edges, alignments: alignments, padding: padding)
         // A row starts at the left (its cells are placed by the tabs); a last cell wider than the view has room for
         // wraps at the view's right edge, less the cell's padding, and its wrapped lines hang at the last column
@@ -293,7 +304,9 @@ final class RichTextGtkBuilder {
             let start = offset
             for column in 0..<columns {
                 insert("\t")
+                inTableCell = true
                 appendInlines(column < cells.count ? cells[column] : [], style: InlineStyle(bold: header, secondary: secondary))
+                inTableCell = false
             }
             let below = rowIndex == allRows.count - 1 ? theme.blockSpacing : 0
             paragraphEnd(start: start, tags: [tabs, wrap], below: below)
@@ -457,7 +470,8 @@ final class RichTextGtkBuilder {
         var end = GtkTextIter()
         gtk_text_buffer_get_end_iter(buffer, &end)
         let anchor = gtk_text_buffer_create_child_anchor(buffer, &end)!
-        images.append(RichTextGtkImage(anchor: anchor, offset: offset, alt: alt, url: URL(string: url)))
+        images.append(RichTextGtkImage(anchor: anchor, offset: offset, alt: alt, url: URL(string: url), indent: imageIndent,
+                                       inTableCell: inTableCell))
         offset += 1
     }
 

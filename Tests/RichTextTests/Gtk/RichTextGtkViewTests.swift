@@ -319,6 +319,92 @@ final class RichTextGtkViewTests: XCTestCase {
         XCTAssertNotNil(again.imageSlots.first?.loaded)
     }
 
+    // An image shows at its natural size, scaled down only to the width the text has on its line, never up, as on
+    // Apple platforms; in a table cell it keeps the fixed cap a cell's width needs.
+    func testAnImageIsScaledDownToTheViewNeverUp() throws {
+        let wide = try pngDataURL(width: 1000, height: 50)
+        let small = try pngDataURL(width: 40, height: 20)
+        let view = RichTextGtkView(markdown: "![wide](\(wide))\n\n![small](\(small))\n\n- ![listed](\(wide))\n\n| A | B |\n|---|---|\n| ![cell](\(wide)) | x |")
+        pump(until: { view.imageSlots.allSatisfy { $0.loaded != nil } })
+        inABox(view, expands: true) { widget in
+            pump(milliseconds: 200)
+            let width = Double(gtk_widget_get_width(widget))
+            let column = width - 1   // the text's width: GtkTextView keeps a pixel for the cursor
+            let slots = Dictionary(uniqueKeysWithValues: view.imageSlots.map { ($0.alt, $0) })
+            let wideSlot = try? XCTUnwrap(slots["wide"])
+            XCTAssertEqual(wideSlot?.limit, column, "a wide image is as wide as the view's text")
+            XCTAssertEqual(slots["small"]?.limit, column)
+            XCTAssertLessThan(slots["listed"]?.limit ?? .infinity, column, "a list item's image has the room after its indent")
+            XCTAssertEqual(slots["cell"]?.limit, RichTextGtkImageSlot.tableCellMaxWidth)
+            if let small = slots["small"] {
+                XCTAssertEqual(gtk_widget_get_width(small.widget), 40, "a small image keeps its natural width")
+                XCTAssertEqual(gtk_widget_get_height(small.widget), 20)
+            }
+            if let wide = wideSlot {
+                XCTAssertEqual(Double(gtk_widget_get_width(wide.widget)), column, accuracy: 1)
+                XCTAssertEqual(Double(gtk_widget_get_height(wide.widget)), (50 * column / 1000).rounded(), accuracy: 1)
+            }
+            XCTAssertLessThan(width, 1000, "the image does not hold the view at its natural width")
+        }
+    }
+
+    // A window narrowed and widened again: the wide image follows the view's width each way, up to its natural
+    // width, and does not hold the window wider than it was made.
+    func testAnImageFollowsTheWindowBackAndForth() throws {
+        let view = RichTextGtkView(markdown: "![wide](\(try pngDataURL(width: 800, height: 40)))")
+        pump(until: { view.imageSlots.first?.loaded != nil })
+        inABox(view, windowWidth: 300, expands: true) { widget in
+            let window = UnsafeMutableRawPointer(gtk_widget_get_root(widget)!).assumingMemoryBound(to: GtkWindow.self)
+            let image = try? XCTUnwrap(view.imageSlots.first)
+            for width in [Int32(600), 250, 1000, 300] {
+                gtk_window_set_default_size(window, width, 300)
+                pump { gtk_widget_get_width(widget) == width }
+                pump(milliseconds: 300)
+                XCTAssertEqual(gtk_widget_get_width(widget), width, "the window takes the width it is given")
+                let shown = gtk_widget_get_width(image?.widget ?? widget)
+                XCTAssertEqual(shown, min(width - 1, 800), "at window width \(width)")
+            }
+        }
+    }
+
+    // In a parent that gives the view its natural width (a row), the view asks for the width its images take at
+    // their natural size, their paragraph's margin included: counting the shown width, which follows the view's,
+    // shrank a list item's image a step at each allocation, and a view narrowed once never widened again.
+    func testAViewThatHugsItsImagesKeepsThemAtTheirNaturalSize() throws {
+        let view = RichTextGtkView(markdown: "- ![listed](\(try pngDataURL(width: 600, height: 30)))")
+        pump(until: { view.imageSlots.first?.loaded != nil })
+        inABox(view, windowWidth: 1200, row: true) { widget in
+            let window = UnsafeMutableRawPointer(gtk_widget_get_root(widget)!).assumingMemoryBound(to: GtkWindow.self)
+            let image = view.imageSlots[0].widget
+            pump(milliseconds: 600)
+            XCTAssertEqual(gtk_widget_get_width(image), 600, "at its natural width, not shrinking")
+            gtk_window_set_default_size(window, 300, 300)
+            pump(milliseconds: 600)
+            XCTAssertLessThan(gtk_widget_get_width(image), 300, "scaled down to the narrowed window")
+            gtk_window_set_default_size(window, 1200, 300)
+            pump(milliseconds: 600)
+            XCTAssertEqual(gtk_widget_get_width(image), 600, "back at its natural width in the widened window")
+        }
+    }
+
+    // A list item's image scaled down to its room stays on its marker's line: a pixel wider than the text, it
+    // wrapped to the line below.
+    func testAScaledListImageStaysOnItsMarkersLine() throws {
+        let view = RichTextGtkView(markdown: "- ![listed](\(try pngDataURL(width: 1000, height: 30)))")
+        pump(until: { view.imageSlots.first?.loaded != nil })
+        inABox(view, expands: true) { _ in
+            pump(milliseconds: 300)
+            let textView = view.textViewPointer
+            let buffer = gtk_text_view_get_buffer(textView)!
+            guard let offset = view.builder?.images.first?.offset else {
+                return XCTFail("no image")
+            }
+            var image = GtkTextIter()
+            gtk_text_buffer_get_iter_at_offset(buffer, &image, Int32(offset))
+            XCTAssertEqual(gtk_text_view_starts_display_line(textView, &image), 0, "on the marker's line")
+        }
+    }
+
     func testRemoteImagesFollowThePolicy() throws {
         let view = RichTextGtkView(markdown: "![chart](https://charts.example/c.png)", remoteImages: .never)
         let slot = try XCTUnwrap(view.imageSlots.first)

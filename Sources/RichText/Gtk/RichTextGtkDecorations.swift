@@ -132,10 +132,20 @@ enum RichTextGtkDecoratedTextView {
         }
         // GTK measures on its main thread, the main actor's.
         nonisolated(unsafe) let owner = Unmanaged<Owner>.fromOpaque(data).takeUnretainedValue()
-        let width = MainActor.assumeIsolated {
-            owner.view?.naturalWidth ?? 0
+        let (width, hasImages) = MainActor.assumeIsolated {
+            (owner.view?.naturalWidth ?? 0, !(owner.view?.imageSlots.isEmpty ?? true))
         }
         natural.pointee = max(natural.pointee, width)
+        // An image is as wide as its room on the line, which follows the view's width (RichTextGtkView
+        // imageColumnMayHaveChanged); counted in the view's minimum, it would hold the view at its width and never
+        // let it narrow. The view's minimum is then its margins: an image wider than a narrowed view fits it once
+        // the view has its new width.
+        if hasImages, let minimum {
+            let textView = UnsafeMutableRawPointer(widget).assumingMemoryBound(to: GtkTextView.self)
+            let margins = gtk_text_view_get_left_margin(textView) + gtk_text_view_get_right_margin(textView)
+            minimum.pointee = min(minimum.pointee, margins + 1)
+            natural.pointee = max(natural.pointee, minimum.pointee)
+        }
     }
 
     /// The height of the text as laid out now. GtkTextView's own measure, for gtk_widget_measure caches its answer
@@ -186,6 +196,7 @@ enum RichTextGtkDecoratedTextView {
         nonisolated(unsafe) let owner = Unmanaged<Owner>.fromOpaque(data).takeUnretainedValue()
         MainActor.assumeIsolated {
             owner.view?.settleAfterLayout()
+            owner.view?.imageColumnMayHaveChanged()
         }
     }
 }

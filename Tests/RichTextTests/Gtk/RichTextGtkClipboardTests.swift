@@ -38,11 +38,12 @@ final class RichTextGtkClipboardTests: XCTestCase {
         XCTAssertTrue(html.contains("src=\"https://x.test/far.png\""), "an image not loaded keeps its URL")
     }
 
-    func testEmbeddedDisplaySizeIsCappedAtTheRendererWidth() throws {
+    // Copied at its natural size, as on Apple platforms (only the decode width, a memory guard, caps it).
+    func testEmbeddedDisplaySizeIsTheNaturalSize() throws {
         let dataURL = "data:image/png;base64," + (try pngData(width: 640, height: 21)).base64EncodedString()
         try load(dataURL)
         let embedded = try XCTUnwrap(RichTextGtkClipboard.cachedInlineImage(dataURL))
-        XCTAssertEqual(embedded.displaySize, RichTextImageSize(width: 320, height: 11))
+        XCTAssertEqual(embedded.displaySize, RichTextImageSize(width: 640, height: 21))
     }
 
     func testImageFormatBySignature() {
@@ -93,7 +94,7 @@ final class RichTextGtkClipboardTests: XCTestCase {
     // Loads `urlString` into the shared image store, pumping the main context until it finishes.
     private func load(_ urlString: String) throws {
         var done = false
-        ImageStore.shared.load(ImageRequest(url: try XCTUnwrap(URL(string: urlString)), targetWidth: 320)) { _ in done = true }
+        ImageStore.shared.load(ImageRequest(url: try XCTUnwrap(URL(string: urlString)), targetWidth: RichTextGtkImageSlot.decodeMaxWidth)) { _ in done = true }
         let end = g_get_monotonic_time() + 5_000_000
         while !done, g_get_monotonic_time() < end {
             if g_main_context_iteration(nil, 0) == 0 {

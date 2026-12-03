@@ -67,6 +67,8 @@ public final class RichTextGtkView {
     private var layoutRedrawPending = false
     private var layoutRedraws = 0              // for the shown document: a bound, should a line never get a height
     private var settlePending = false
+    private var imageColumnPending = false
+    private var imageColumn: Double?   // the width last given to the images (applyImageColumn)
     private var settledSizes: Set<SettledSize> = []   // the sizes a new layout has been asked for, once each
     /// The find controller bound to this view (RichTextGtkFindController.bind(view:)), told when the text changes.
     weak var findController: RichTextGtkFindController?
@@ -131,9 +133,7 @@ public final class RichTextGtkView {
         // are rounded to the nearest: without these two a line this wide would wrap.
         var width = Int32((builder?.naturalWidth ?? 0).rounded(.up)) + 2
         for slot in imageSlots {
-            var natural: Int32 = 0
-            gtk_widget_measure(slot.widget, GTK_ORIENTATION_HORIZONTAL, -1, nil, &natural, nil, nil)
-            width = max(width, natural)
+            width = max(width, Int32(slot.naturalLineWidth.rounded(.up)) + 1)
         }
         return width
     }
@@ -176,13 +176,16 @@ public final class RichTextGtkView {
         gtk_text_view_set_buffer(textView, buffer)
         // Each image's widget at its anchor; the slots load (or hold) their images.
         imageSlots = made.images.map { image in
-            let slot = RichTextGtkImageSlot(alt: image.alt, url: image.url)
+            let slot = RichTextGtkImageSlot(alt: image.alt, url: image.url, indent: image.indent,
+                                            fixedMaxWidth: image.inTableCell ? RichTextGtkImageSlot.tableCellMaxWidth : nil)
             gtk_text_view_add_child_at_anchor(textView, slot.widget, image.anchor)
             return slot
         }
         for slot in imageSlots {
             slot.start(policy: remoteImages)
         }
+        imageColumn = nil
+        applyImageColumn()
         layoutRedraws = 0
         settledSizes = []
         settleAfterLayout()
@@ -240,6 +243,34 @@ public final class RichTextGtkView {
     }
 
     // MARK: - Size
+
+    /// After an allocation: the images get the view's new width for its text, once GTK has laid the text out
+    /// (a size request changed during an allocation would be refused).
+    func imageColumnMayHaveChanged() {
+        guard !imageColumnPending, !imageSlots.isEmpty else {
+            return
+        }
+        imageColumnPending = true
+        afterLayout { view in
+            view.imageColumnPending = false
+            view.applyImageColumn()
+        }
+    }
+
+    // Each image no wider than the width the text has (the view's, less its margins and the pixel GtkTextView keeps
+    // for the cursor), less its paragraph's margin: natural size up to that, scaled down beyond it, never up. A
+    // pixel wider, a list item's image wraps to the line below its marker.
+    private func applyImageColumn() {
+        let width = Double(gtk_widget_get_width(widgetPointer) - gtk_text_view_get_left_margin(textView)
+                           - gtk_text_view_get_right_margin(textView) - 1)
+        guard width > 0, width != imageColumn else {
+            return
+        }
+        imageColumn = width
+        for slot in imageSlots {
+            slot.setColumnWidth(width)
+        }
+    }
 
     private struct SettledSize: Hashable {
         let width: Int32
