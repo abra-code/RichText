@@ -27,6 +27,9 @@ public enum RichTextAttributedString {
 
 final class RichTextAttributedBuilder {
     private let storage = NSMutableAttributedString()
+    // Set while a table cell is rendered: an image there keeps a fixed width cap (a cell's width is set when the
+    // table is built, before an image loads, so it cannot follow the view as a paragraph's image does).
+    private var inTableCell = false
     private let theme: RichTextTheme
     private let engine: RichTextEngine
 
@@ -214,7 +217,7 @@ final class RichTextAttributedBuilder {
                 default: style.alignment = .left
                 }
                 let inlines = column < cells.count ? cells[column] : []
-                let content = renderInlines(inlines, base: bodyFont, bold: header, italic: false, strike: false, link: nil, color: color)
+                let content = renderCell(inlines, bold: header, color: color)
                 let cell = NSMutableAttributedString(attributedString: content)
                 cell.append(NSAttributedString(string: "\n"))
                 cell.addAttribute(.paragraphStyle, value: style, range: NSRange(location: 0, length: cell.length))
@@ -237,7 +240,7 @@ final class RichTextAttributedBuilder {
         let cells: [[NSAttributedString]] = allRows.map { rowPair in
             (0..<columns).map { column in
                 let inlines = column < rowPair.0.count ? rowPair.0[column] : []
-                return renderInlines(inlines, base: bodyFont, bold: rowPair.1, italic: false, strike: false, link: nil, color: color)
+                return renderCell(inlines, bold: rowPair.1, color: color)
             }
         }
         var columnWidth = [CGFloat](repeating: 0, count: columns)
@@ -307,6 +310,13 @@ final class RichTextAttributedBuilder {
 
     // MARK: - Inline
 
+    // A table cell's content: its images keep a fixed width cap (inTableCell).
+    private func renderCell(_ inlines: [RichTextInline], bold: Bool, color: RTVColor) -> NSAttributedString {
+        inTableCell = true
+        defer { inTableCell = false }
+        return renderInlines(inlines, base: bodyFont, bold: bold, italic: false, strike: false, link: nil, color: color)
+    }
+
     private func renderInlines(_ nodes: [RichTextInline], base: RTVFont, bold: Bool, italic: Bool,
                               strike: Bool, link: URL?, color: RTVColor) -> NSAttributedString {
         let out = NSMutableAttributedString()
@@ -330,7 +340,9 @@ final class RichTextAttributedBuilder {
                 // renders as plain, NON-tappable text - the visible link text is kept either way.
                 out.append(renderInlines(children, base: base, bold: bold, italic: italic, strike: strike, link: RichTextURLPolicy.allowedLink(url) ?? link, color: color))
             case .image(let alt, let url):
-                out.append(NSAttributedString(attachment: RichTextImageAttachment(alt: alt, url: URL(string: url))))
+                let fixedMaxWidth = inTableCell ? RichTextImageLoading.tableCellMaxWidth : nil
+                out.append(NSAttributedString(attachment: RichTextImageAttachment(alt: alt, url: URL(string: url),
+                                                                                  fixedMaxWidth: fixedMaxWidth)))
             }
         }
         return out

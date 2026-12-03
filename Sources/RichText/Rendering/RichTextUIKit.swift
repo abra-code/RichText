@@ -27,7 +27,7 @@ public enum RichTextUIKit {
     /// init). Returns the configured text view and the delegate to retain.
     static func makeTextKit2View(attributed: NSAttributedString,
                                  metrics: RichTextDecorationMetrics) -> (textView: UITextView, owner: AnyObject) {
-        let textView = UITextView(usingTextLayoutManager: true)
+        let textView = RichTextColumnTextView(usingTextLayoutManager: true)
         let provider = RichTextFragmentProvider(metrics: metrics)
         textView.textLayoutManager?.delegate = provider
         applyStandardConfig(textView)
@@ -70,6 +70,21 @@ public enum RichTextUIKit {
 
     static func currentContent(of textView: UITextView) -> NSAttributedString? {
         return textView.attributedText
+    }
+}
+
+/// The factory's text view: its images follow its width, as the macOS views' setFrameSize does, so a plain
+/// UIKit host gets them no wider than the view (a caller-provided view, configureTextKit2, does not; it shows
+/// images at their natural size until something gives them a column).
+final class RichTextColumnTextView: UITextView {
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let column = bounds.width - textContainerInset.left - textContainerInset.right - 2 * textContainer.lineFragmentPadding
+        if RichTextImageLoading.applyColumnWidth(column, in: textStorage), let layoutManager = textLayoutManager {
+            layoutManager.invalidateLayout(for: layoutManager.documentRange)
+            invalidateIntrinsicContentSize()
+            setNeedsLayout()
+        }
     }
 }
 #endif

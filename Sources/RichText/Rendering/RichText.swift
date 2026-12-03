@@ -218,9 +218,17 @@ func richTextResolvedLayout(proposalWidth: CGFloat?, storage: NSTextStorage?,
 // draw-only (RichTextLayoutManager overrides drawing only, never glyph geometry), the unwrapped size() from
 // richTextResolvedLayout is the exact ideal size, so the ideal case returns it directly - one measurement
 // pass, no second layout. A finite proposal is measured by the layout manager at that width.
+@MainActor
 private func richTextFittingSize(storage: NSTextStorage?, container: NSTextContainer,
                                  layoutManager: NSLayoutManager, proposalWidth: CGFloat?,
                                  liveWidth: CGFloat, behavior: RichTextWidthBehavior = .fill) -> CGSize {
+    // Images no wider than the column a real (finite, non-zero) proposal gives; SwiftUI's 0 and unspecified
+    // probes leave them as they are, so a probe never leaves the images at a width the view is not shown at.
+    if let storage, let proposalWidth, proposalWidth.isFinite, proposalWidth > 0,
+       RichTextImageLoading.applyColumnWidth(proposalWidth, in: storage) {
+        layoutManager.invalidateLayout(forCharacterRange: NSRange(location: 0, length: storage.length),
+                                       actualCharacterRange: nil)
+    }
     let (width, naturalSize) = richTextResolvedLayout(proposalWidth: proposalWidth, storage: storage, behavior: behavior)
     if let naturalSize {
         // Keep the container at a drawable, non-zero width for the eventual lazy draw - the on-screen width
@@ -285,6 +293,15 @@ final class RichTextTopAlignedTextView: NSTextView, RichTextDiagnosableTextView,
     override func setFrameSize(_ newSize: NSSize) {
         diag.noteFrameSize(self, from: frame.size, to: newSize)
         super.setFrameSize(newSize)
+        // The column follows the view (widthTracksTextView): images no wider than it, laid out again if one
+        // changed size.
+        let column = newSize.width - 2 * textContainerInset.width
+        if let textStorage, let layoutManager, RichTextImageLoading.applyColumnWidth(column, in: textStorage) {
+            layoutManager.invalidateLayout(forCharacterRange: NSRange(location: 0, length: textStorage.length),
+                                           actualCharacterRange: nil)
+            invalidateIntrinsicContentSize()
+            needsDisplay = true
+        }
     }
 
     override func setFrameOrigin(_ newOrigin: NSPoint) {

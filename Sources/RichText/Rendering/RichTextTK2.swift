@@ -172,6 +172,11 @@ struct RichTextRepresentableTK2: NSViewRepresentable {
         // is 0 on the first layout pass. TK2 lays decorations out through a custom fragment whose height can
         // differ from NSAttributedString.size() (code blocks, quotes), so only the WIDTH is borrowed; the
         // height is measured below via the TK2 fragments.
+        // Images no wider than the column a real proposal gives (see richTextFittingSize).
+        if let storage = nsView.textStorage, let proposed = proposal.width, proposed.isFinite, proposed > 0,
+           RichTextImageLoading.applyColumnWidth(proposed, in: storage), let layoutManager = nsView.textLayoutManager {
+            layoutManager.invalidateLayout(for: layoutManager.documentRange)
+        }
         let width = richTextResolvedLayout(proposalWidth: proposal.width, storage: nsView.textStorage,
                                            behavior: widthBehavior).width
         nsView.textContainer?.size = CGSize(width: width, height: CGFloat.greatestFiniteMagnitude)
@@ -238,6 +243,14 @@ final class SelectableTextView: NSTextView, RichTextDiagnosableTextView, RichTex
     override func setFrameSize(_ newSize: NSSize) {
         diag.noteFrameSize(self, from: frame.size, to: newSize)
         super.setFrameSize(newSize)
+        // The column follows the view: images no wider than it, laid out again if one changed size. Only the
+        // TK2 layout manager is touched: reading .layoutManager would downgrade the view to TextKit 1.
+        let column = newSize.width - 2 * textContainerInset.width
+        if let textStorage, let textLayoutManager, RichTextImageLoading.applyColumnWidth(column, in: textStorage) {
+            textLayoutManager.invalidateLayout(for: textLayoutManager.documentRange)
+            invalidateIntrinsicContentSize()
+            needsDisplay = true
+        }
     }
 
     override func setFrameOrigin(_ newOrigin: NSPoint) {
@@ -371,6 +384,12 @@ struct RichTextRepresentableTK2: UIViewRepresentable {
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context: Context) -> CGSize? {
         // See the AppKit twin: borrow only the WIDTH from the shared resolver (natural content width for an
         // unspecified / infinite proposal, never the live bounds width); TK2 measures its own height below.
+        // Images no wider than the column a real proposal gives (see richTextFittingSize).
+        if let proposed = proposal.width, proposed.isFinite, proposed > 0,
+           RichTextImageLoading.applyColumnWidth(proposed, in: uiView.textStorage),
+           let layoutManager = uiView.textLayoutManager {
+            layoutManager.invalidateLayout(for: layoutManager.documentRange)
+        }
         let width = richTextResolvedLayout(proposalWidth: proposal.width, storage: uiView.textStorage,
                                            behavior: widthBehavior).width
         uiView.textContainer.size = CGSize(width: width, height: CGFloat.greatestFiniteMagnitude)

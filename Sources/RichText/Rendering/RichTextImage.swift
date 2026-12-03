@@ -2,12 +2,12 @@
 //
 // Asynchronous image rendering. A Markdown image (![alt](url)) becomes a RichTextImageAttachment - an
 // NSTextAttachment that starts as a sized placeholder (so layout reserves space) and, once the bytes are
-// fetched, shows the image scaled to a max width. RichTextImageLoading fetches URLs off the main thread
-// and caches decoded images in a PROCESS-WIDE cache; the attachment checks that cache at creation, so a
-// rebuilt attributed string (SwiftUI re-inits the view freely) shows an already-loaded image immediately
-// instead of flashing the placeholder again. When a fetch finishes, a reload closure re-applies cached
-// images to the LIVE text storage and re-lays-out - which is why correctness does not depend on the
-// SwiftUI view (or its attributed string) being stable across updates.
+// fetched, shows the image at its natural size, scaled down only to the width of its text column (never up).
+// RichTextImageLoading fetches URLs off the main thread and caches decoded images in a PROCESS-WIDE cache;
+// the attachment checks that cache at creation, so a rebuilt attributed string (SwiftUI re-inits the view
+// freely) shows an already-loaded image immediately instead of flashing the placeholder again. When a fetch
+// finishes, a reload closure re-applies cached images to the LIVE text storage and re-lays-out - which is why
+// correctness does not depend on the SwiftUI view (or its attributed string) being stable across updates.
 //
 // Attachments are real text-attachment characters, so images stay part of the one selectable text view.
 //
@@ -34,19 +34,27 @@ final class RichTextImageAttachment: NSTextAttachment {
     // Set by a click on the held placeholder, so a later loading pass under `.onClick` fetches this
     // attachment instead of holding it again.
     var approved = false
-    // Not private: RichTextImageLoading (same file, different type) reads it so every cache lookup / load for
-    // this attachment builds the SAME ImageRequest variant (see RichTextImageLoading.imageRequest).
-    let maxWidth: CGFloat
+    // The widest the image is decoded, in pixels (a memory guard, not a display size). Not private:
+    // RichTextImageLoading (same file, different type) reads it so every cache lookup / load for this
+    // attachment builds the SAME ImageRequest variant (see RichTextImageLoading.imageRequest).
+    let decodeWidth: CGFloat
+    // The width of the text column the image is shown in (setColumnWidth), in points; nil until the view knows
+    // it. A wider image is scaled down to it; a narrower one keeps its natural size, never scaled up.
+    private(set) var columnWidth: CGFloat?
+    // A width the image is never shown wider than, whatever the column: set for an image in a table cell, whose
+    // width is fixed when the table is built (RichTextImageLoading.tableCellMaxWidth); nil elsewhere.
+    let fixedMaxWidth: CGFloat?
 
-    init(alt: String, url: URL?, maxWidth: CGFloat = RichTextImageLoading.defaultMaxWidth) {
+    init(alt: String, url: URL?, decodeWidth: CGFloat = RichTextImageLoading.decodeMaxWidth, fixedMaxWidth: CGFloat? = nil) {
+        self.fixedMaxWidth = fixedMaxWidth
         self.alt = alt
         self.url = url
-        self.maxWidth = maxWidth
+        self.decodeWidth = decodeWidth
         super.init(data: nil, ofType: nil)
         // If this URL was already fetched (e.g. the attributed string was rebuilt), show it right away.
         // cachedImage gates the scheme (a disallowed image is never fetched, so it is never in the cache) and uses
-        // this attachment's maxWidth so the variant key matches what a load would store.
-        if let url, let cached = RichTextImageLoading.cachedImage(for: url, maxWidth: maxWidth) {
+        // this attachment's decodeWidth so the variant key matches what a load would store.
+        if let url, let cached = RichTextImageLoading.cachedImage(for: url, decodeWidth: decodeWidth) {
             loadedImage = cached
         }
         refresh()
@@ -79,6 +87,19 @@ final class RichTextImageAttachment: NSTextAttachment {
         return failed
     }
 
+    /// Shows the image (or its placeholder) no wider than a text column `width` points wide. Returns true when
+    /// its size changed, so the text must be laid out again.
+    @discardableResult
+    func setColumnWidth(_ width: CGFloat) -> Bool {
+        guard width > 0, width != columnWidth else {
+            return false
+        }
+        let before = bounds.size
+        columnWidth = width
+        refresh()
+        return bounds.size != before
+    }
+
     func markFailed() {
         failed = true
         refresh()
@@ -93,22 +114,25 @@ final class RichTextImageAttachment: NSTextAttachment {
             image = loadedImage
             bounds = CGRect(origin: .zero, size: displaySize(loadedImage))
         } else {
-            let size = CGSize(width: min(maxWidth, 240), height: 120)
+            let size = CGSize(width: min(columnWidth ?? 240, 240), height: 120)
             let label = RichTextImageAttachment.placeholderLabel(alt: alt, url: url, failed: failed, hold: hold)
             image = RichTextImageAttachment.placeholderImage(size: size, label: label)
             bounds = CGRect(origin: .zero, size: size)
         }
     }
 
+    // The image at its natural size (a point per decoded pixel), scaled down to the column (and a table cell's
+    // fixed cap) when it is wider; never scaled up. Before the column is known, the natural size up to that cap.
     private func displaySize(_ image: RTVImage) -> CGSize {
         guard image.size.width > 0 else {
-            return CGSize(width: min(maxWidth, 240), height: 120)
+            return CGSize(width: min(columnWidth ?? 240, 240), height: 120)
         }
-        if image.size.width <= maxWidth {
+        let limits = [columnWidth, fixedMaxWidth].compactMap { $0 }
+        guard let limit = limits.min(), image.size.width > limit else {
             return image.size
         }
-        let scale = maxWidth / image.size.width
-        return CGSize(width: maxWidth, height: (image.size.height * scale).rounded())
+        let scale = limit / image.size.width
+        return CGSize(width: limit, height: (image.size.height * scale).rounded())
     }
 
     /// The placeholder's text: the alt text while loading or after a failure; for a held remote image, the alt
@@ -195,36 +219,70 @@ enum RichTextImageLoading {
     // first showed it; the rest kept their placeholder until SwiftUI happened to rebuild them.
     private static var waiting: [URL: [(content: NSAttributedString, reload: @MainActor () -> Void)]] = [:]
 
-    // The default on-screen display cap (points) for an inline image; also the attachment's default maxWidth.
-    nonisolated static let defaultMaxWidth: CGFloat = 320
+    // The widest an inline image is decoded, in pixels: a memory guard (a decompression-bomb / OOM defense), not
+    // a display size. The image is shown at its natural size, a point per decoded pixel, scaled down only to the
+    // width of its text column (RichTextImageAttachment.setColumnWidth); a wider source is decoded down to this.
+    // A display cap here (it was 320) both shrank every larger image to a thumbnail and, decoded at that width,
+    // drew it soft on a 2x display.
+    nonisolated static let decodeMaxWidth: CGFloat = 4096
+
+    // The widest an image in a table cell is shown: a cell's width is set when the table is built, before the
+    // image loads, so it cannot follow the view; this is the cap every image had before (320 points).
+    nonisolated static let tableCellMaxWidth: CGFloat = 320
 
     // The SINGLE place that builds a store request for an inline image, so every lookup and the load for a
     // given URL share ONE variant key (ImageRequest.variantKey includes targetWidth; a mismatch between the
     // stored variant and a lookup = permanent cache miss => images reload forever / never display).
-    //
-    // targetWidth caps the decode/downscale so a multi-megapixel source is scaled down instead of decoded at
-    // full natural resolution (a decompression-bomb / OOM defense). maxWidth is a POINT cap; targetWidth is in
-    // PIXELS - we map 1:1 (the point value IS the pixel cap). This is deliberately scale-INDEPENDENT: the
-    // variant key must be byte-identical at every call site, and the live screen scale is not safely readable
-    // from the nonisolated lookups below. Trade-off: on a 2x/3x display the image is decoded at the point
-    // width and upscaled a little for presentation (slightly soft); raising this to a fixed multiple is safe
-    // ONLY if the SAME multiple is applied here (all call sites route through this one helper, so they would).
-    nonisolated static func imageRequest(for url: URL, maxWidth: CGFloat) -> ImageRequest {
-        return ImageRequest(url: url, targetWidth: maxWidth)
+    // targetWidth caps the decode/downscale (see decodeMaxWidth); it is the same at every call site and does
+    // not depend on the screen or the column, so the variant key never changes with the window.
+    nonisolated static func imageRequest(for url: URL, decodeWidth: CGFloat) -> ImageRequest {
+        return ImageRequest(url: url, targetWidth: decodeWidth)
     }
 
-    nonisolated static func cachedImage(for url: URL, maxWidth: CGFloat = defaultMaxWidth) -> RTVImage? {
+    nonisolated static func cachedImage(for url: URL, decodeWidth: CGFloat = decodeMaxWidth) -> RTVImage? {
         // Disallowed schemes (javascript:, relative paths, ...) are never loaded, so never cached - short-circuit.
         guard RichTextURLPolicy.allowsImage(url) else {
             return nil
         }
-        return ImageStore.shared.cachedImage(for: imageRequest(for: url, maxWidth: maxWidth))
+        return ImageStore.shared.cachedImage(for: imageRequest(for: url, decodeWidth: decodeWidth))
+    }
+
+    /// Gives every image attachment in `content` the width of the text column it is shown in, `width` points:
+    /// a wider image is shown at that width, a narrower one at its natural size. Returns true when an image's
+    /// size changed, so the caller lays the text out again.
+    @discardableResult
+    static func applyColumnWidth(_ width: CGFloat, in content: NSAttributedString) -> Bool {
+        guard width > 0, width.isFinite else {
+            return false
+        }
+        var changed = false
+        content.enumerateAttribute(.attachment, in: NSRange(location: 0, length: content.length)) { value, range, _ in
+            if let attachment = value as? RichTextImageAttachment,
+               attachment.setColumnWidth(room(in: width, at: range.location, of: content)) {
+                changed = true
+            }
+        }
+        return changed
+    }
+
+    // The width an image has on its line: the column less its paragraph's indents. A quote or a list item is
+    // indented, so a column-wide image there would run past the right edge and be cut off. tailIndent is
+    // measured from the right edge when negative, from the left when positive, none when 0. A T1 table row's
+    // indents place its last cell, not the cell an image is in, so a table row keeps the whole column.
+    private static func room(in width: CGFloat, at index: Int, of content: NSAttributedString) -> CGFloat {
+        guard content.attribute(.rtvTableRow, at: index, effectiveRange: nil) == nil,
+              let style = content.attribute(.paragraphStyle, at: index, effectiveRange: nil) as? NSParagraphStyle else {
+            return width
+        }
+        let leading = max(style.headIndent, style.firstLineHeadIndent)
+        let trailing = style.tailIndent > 0 ? min(width, style.tailIndent) : width + style.tailIndent
+        return max(1, trailing - leading)
     }
 
     /// The embeddable bytes + format + display size of an already-loaded image, or nil if not loaded. Used by
     /// the serializers to embed the picture in copied RTF/HTML - sourced from the store's original-bytes cache
     /// (PNG/JPEG/GIF kept verbatim; other formats were transcoded once at load time).
-    nonisolated static func cachedInlineImage(for url: URL, maxWidth: CGFloat = defaultMaxWidth) -> RichTextInlineImage? {
+    nonisolated static func cachedInlineImage(for url: URL, maxWidth: CGFloat = decodeMaxWidth) -> RichTextInlineImage? {
         // Defense in depth at the embed boundary: only allow-listed image schemes are embeddable. (Loads are
         // already gated, so a disallowed scheme is never in the cache - but this makes the rule explicit here.)
         // This path embeds the ORIGINAL bytes (variant-width-independent), so it does not build an ImageRequest.
@@ -243,7 +301,7 @@ enum RichTextImageLoading {
         content.enumerateAttribute(.attachment, in: NSRange(location: 0, length: content.length)) { value, _, _ in
             guard let attachment = value as? RichTextImageAttachment, attachment.loadedImage == nil,
                   let url = attachment.url, RichTextURLPolicy.allowsImage(url),
-                  let image = ImageStore.shared.cachedImage(for: imageRequest(for: url, maxWidth: attachment.maxWidth)) else {
+                  let image = ImageStore.shared.cachedImage(for: imageRequest(for: url, decodeWidth: attachment.decodeWidth)) else {
                 return
             }
             attachment.setImage(image)
@@ -316,7 +374,7 @@ enum RichTextImageLoading {
 
     // Fetch one attachment's image unless it is cached; if a fetch of the URL is already running, wait on it
     // instead. When it ends, every waiting document gets the image (or, on failure, its not-yet-loaded
-    // attachments of that URL say so) and its view is reloaded. maxWidth aligns the cache-check and the load
+    // attachments of that URL say so) and its view is reloaded. decodeWidth aligns the cache-check and the load
     // variant key with the attachment's stored variant (see imageRequest).
     private static func fetch(_ attachment: RichTextImageAttachment, url: URL, in content: NSAttributedString,
                               reload: @escaping @MainActor () -> Void) {
@@ -330,20 +388,33 @@ enum RichTextImageLoading {
             }
             return
         }
-        guard ImageStore.shared.cachedImage(for: imageRequest(for: url, maxWidth: attachment.maxWidth)) == nil else {
+        guard ImageStore.shared.cachedImage(for: imageRequest(for: url, decodeWidth: attachment.decodeWidth)) == nil else {
             return
         }
         waiting[url] = [(content, reload)]
-        let maxWidth = attachment.maxWidth
+        let decodeWidth = attachment.decodeWidth
         Task {
-            let image = await load(url, maxWidth: maxWidth)
+            let image = await load(url, decodeWidth: decodeWidth)
             let documents = waiting.removeValue(forKey: url) ?? []
             for document in documents {
-                if image == nil {
+                if let image {
+                    // The delivered image, not only a cache lookup: NSCache drops at once an entry that costs
+                    // more than its limit (a large decoded image), so a lookup alone would never show it.
+                    setImage(image, for: url, in: document.content)
+                } else {
                     markFailed(url, in: document.content)
                 }
                 applyCached(in: document.content)
                 document.reload()
+            }
+        }
+    }
+
+    // After a fetch: every not-yet-loaded attachment of `url` in `content` shows the image (as applyCached does).
+    private static func setImage(_ image: RTVImage, for url: URL, in content: NSAttributedString) {
+        content.enumerateAttribute(.attachment, in: NSRange(location: 0, length: content.length)) { value, _, _ in
+            if let attachment = value as? RichTextImageAttachment, attachment.url == url, attachment.loadedImage == nil {
+                attachment.setImage(image)
             }
         }
     }
@@ -360,10 +431,10 @@ enum RichTextImageLoading {
     }
 
     // Bridge the store's completion-based load into async so the surrounding Task stays on the main actor.
-    // maxWidth is threaded through so the LOAD stores the same variant the lookups above check for.
-    private static func load(_ url: URL, maxWidth: CGFloat) async -> RTVImage? {
+    // decodeWidth is threaded through so the LOAD stores the same variant the lookups above check for.
+    private static func load(_ url: URL, decodeWidth: CGFloat) async -> RTVImage? {
         return await withCheckedContinuation { continuation in
-            ImageStore.shared.load(imageRequest(for: url, maxWidth: maxWidth)) { image in
+            ImageStore.shared.load(imageRequest(for: url, decodeWidth: decodeWidth)) { image in
                 continuation.resume(returning: image)
             }
         }
