@@ -36,7 +36,7 @@ Markdown read from a file names pictures beside it by relative paths (`![](img/d
 
 Fetching an image is itself a disclosure: the request tells the image's host that the document was shown, from which address, and anything the URL carries. Markdown written by someone else, such as a model or an agent, can therefore use an image to send data wherever it likes the moment it renders. `RichText(...).remoteImages(_:)` decides when http and https images are fetched:
 - `.automatic` (the default): as soon as the document renders.
-- `.onClick`: a placeholder shows the image's alt text and host ("Click to load from example.com", "Tap" on iOS); a click on it fetches that one image.
+- `.onClick`: a placeholder shows the image's alt text and host ("Click to load from example.com", "Tap" on iOS); a click on it fetches that one image. In a disabled view (`.disabled(true)`) the click does nothing.
 - `.never`: the placeholder says remote images are off.
 
 `data:` and local `file:` images always show. An image already in the shared cache shows in every mode, since showing cached bytes sends nothing. On Android it is the `remoteImages` parameter of the `RichText` composable (`RichTextRemoteImages.AUTOMATIC`, `ON_CLICK`, `NEVER`); a held image's placeholder says "Tap to load from ...".

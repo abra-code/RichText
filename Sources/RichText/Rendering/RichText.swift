@@ -403,7 +403,7 @@ private struct RichTextRepresentableTK1:NSViewRepresentable {
         ]
         textView.snapsToHostBounds = true   // SwiftUI's adaptor sizes the platform view to fill its host
         textView.onHeldImageClick = { [weak textView, weak stack] attachment in
-            guard let textView, let stack else {
+            guard let textView, let stack, stack.links?.isEnabled == true else {
                 return
             }
             RichTextImageLoading.loadOnClick(attachment, in: stack.storage, reload: imageReload(textView, stack))
@@ -519,7 +519,7 @@ private struct RichTextRepresentableTK1:UIViewRepresentable {
         textView.linkTextAttributes = [.foregroundColor: UIColor.link]
         let tap = RichTextHeldImageTap(textView: textView)
         tap.onTap = { [weak textView, weak stack] attachment in
-            guard let textView, let stack else {
+            guard let textView, let stack, stack.links?.isEnabled == true else {
                 return
             }
             RichTextImageLoading.loadOnClick(attachment, in: stack.storage, reload: imageReload(textView, stack))

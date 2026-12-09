@@ -130,8 +130,8 @@ struct RichTextRepresentableTK2: NSViewRepresentable {
         links.attach(to: textView, open: openLink)
         context.coordinator.links = links
         (textView as? RichTextHostSnapping)?.snapsToHostBounds = true   // SwiftUI adaptor fills its host
-        (textView as? RichTextHeldImageClicking)?.onHeldImageClick = { [weak textView] attachment in
-            guard let textView, let content = RichTextAppKit.currentContent(of: textView) else {
+        (textView as? RichTextHeldImageClicking)?.onHeldImageClick = { [weak textView, weak links] attachment in
+            guard let textView, links?.isEnabled == true, let content = RichTextAppKit.currentContent(of: textView) else {
                 return
             }
             RichTextImageLoading.loadOnClick(attachment, in: content, reload: imageReloadTK2(textView))
@@ -352,8 +352,8 @@ struct RichTextRepresentableTK2: UIViewRepresentable {
         links.attach(to: textView, open: openLink)
         context.coordinator.links = links
         let tap = RichTextHeldImageTap(textView: textView)
-        tap.onTap = { [weak textView] attachment in
-            guard let textView, let content = RichTextUIKit.currentContent(of: textView) else {
+        tap.onTap = { [weak textView, weak links] attachment in
+            guard let textView, links?.isEnabled == true, let content = RichTextUIKit.currentContent(of: textView) else {
                 return
             }
             RichTextImageLoading.loadOnClick(attachment, in: content, reload: imageReloadTK2(textView))

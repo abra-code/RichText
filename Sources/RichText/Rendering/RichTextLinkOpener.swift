@@ -16,6 +16,12 @@ final class RichTextLinkOpener: NSObject {
     /// What a click or tap on a link does; nil makes links inert.
     private(set) var open: (@MainActor (URL) -> Void)?
 
+    /// Whether the view takes clicks: false in a disabled view, which has no action for its links. A held
+    /// image's placeholder then loads nothing on a click either, as a disabled SwiftUI view takes none.
+    var isEnabled: Bool {
+        open != nil
+    }
+
     #if canImport(AppKit)
     /// Becomes `textView`'s delegate, with `open` as its action. Called again on every SwiftUI update, so the
     /// action and the enabled state stay current. A disabled view's links keep the text cursor, not the

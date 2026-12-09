@@ -70,6 +70,34 @@ final class RichTextLinkOpeningTests: XCTestCase {
         }
     }
 
+    /// A click on a held image's placeholder loads it, except in a disabled view (the click the text view's
+    /// mouseDown sends, called directly: the address is never contacted, .invalid).
+    func testADisabledViewLoadsNoHeldImageOnAClick() throws {
+        for engine in [RichTextEngine.textKit1, .textKit2] {
+            for disabled in [false, true] {
+                let markdown = "![chart](https://richtext-link-opening.invalid/\(engine)-\(disabled)-\(UUID().uuidString).png)"
+                let view = RichText(markdown: markdown, engine: engine).remoteImages(.onClick).disabled(disabled)
+                let hosting = NSHostingView(rootView: view.frame(width: 400))
+                let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 200),
+                                      styleMask: [.titled], backing: .buffered, defer: false)
+                defer { window.orderOut(nil) }
+                window.contentView = hosting
+                RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.3))
+                let textView = try XCTUnwrap(Self.textView(in: hosting))
+                let content = try XCTUnwrap(RichTextAppKit.currentContent(of: textView))
+                var held: RichTextImageAttachment?
+                content.enumerateAttribute(.attachment, in: NSRange(location: 0, length: content.length)) { value, _, _ in
+                    held = held ?? (value as? RichTextImageAttachment)
+                }
+                let attachment = try XCTUnwrap(held, "\(engine)")
+                XCTAssertEqual(attachment.hold, .awaitingClick, "\(engine)")
+                let clicking = try XCTUnwrap(textView as? RichTextHeldImageClicking)
+                clicking.onHeldImageClick?(attachment)
+                XCTAssertEqual(attachment.hold, disabled ? .awaitingClick : .none, "\(engine), disabled: \(disabled)")
+            }
+        }
+    }
+
     func testADisabledViewKeepsTheTextCursorOverItsLinks() throws {
         let hosting = NSHostingView(rootView: RichText(markdown: markdown).disabled(true).frame(width: 400))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 200),
