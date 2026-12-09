@@ -46,10 +46,11 @@ internal fun RichTextTableView(block: RichTextBlock.Table, color: Color, scope: 
     // Each cell is one rendered-text segment, header row first, in the same order the layout walk assigns them.
     // Keyed on THIS table's local highlights, not the document's, so a match moving elsewhere rebuilds nothing here.
     val locals = List(allRows.size * columns) { scope.local(segmentBase + it) }
-    val cells: List<List<RichTextInlineResult>> = remember(block, color, scope.colors, locals) {
+    val cells: List<List<RichTextInlineResult>> = remember(block, color, scope.colors, locals, scope.linksEnabled) {
         allRows.mapIndexed { r, (row, header) ->
             (0 until columns).map { c ->
-                buildRichInlines(row.getOrNull(c) ?: emptyList(), scope.colors, baseColor = color, initialBold = header)
+                buildRichInlines(row.getOrNull(c) ?: emptyList(), scope.colors, baseColor = color, initialBold = header,
+                                 linksEnabled = scope.linksEnabled)
                     .withHighlights(locals[r * columns + c])
             }
         }

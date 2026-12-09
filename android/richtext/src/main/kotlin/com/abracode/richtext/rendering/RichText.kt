@@ -86,6 +86,10 @@ import androidx.compose.ui.text.PlaceholderVerticalAlign
  * names the image's host, or [RichTextRemoteImages.NEVER]. Use ON_CLICK or NEVER for Markdown from a party that
  * should not be able to make this device send a request - a model or an agent - since an image URL can carry data
  * out.
+ *
+ * A tap on a link opens it through [androidx.compose.ui.platform.LocalUriHandler], so a host decides what opens by
+ * providing its own handler. With [linksEnabled] false, as for a disabled view, links keep their look and are no
+ * links: nothing to tap.
  */
 @Composable
 fun RichText(
@@ -96,6 +100,7 @@ fun RichText(
     onCurrentMatchBounds: ((Rect?) -> Unit)? = null,
     find: RichTextFindController? = null,
     remoteImages: RichTextRemoteImages = RichTextRemoteImages.AUTOMATIC,
+    linksEnabled: Boolean = true,
 ) {
     val colors = rememberRichTextColors()
     val bodySize = theme.baseFontSize?.sp ?: 16.sp
@@ -113,8 +118,8 @@ fun RichText(
     LaunchedEffect(effective?.currentRange, report) {
         if (effective?.currentRange == null) report?.invoke(null)
     }
-    val scope = remember(theme, colors, bodySize, layout, effective, report, remoteImages) {
-        RichTextScope(theme, colors, bodySize, layout, effective, report, remoteImages)
+    val scope = remember(theme, colors, bodySize, layout, effective, report, remoteImages, linksEnabled) {
+        RichTextScope(theme, colors, bodySize, layout, effective, report, remoteImages, linksEnabled)
     }
     SelectionContainer(modifier) {
         Column(
@@ -135,7 +140,8 @@ fun RichText(
  * case) only re-parse when the text actually changes; the parser's totality makes re-parsing partial input safe.
  * [baseUrl] is the document's own location, for Markdown read from a file or a web page: relative image paths
  * (`img/a.png`) resolve against it (see [resolvingImageUrls]); without it they cannot load. It must be a URL
- * string, such as `Uri.fromFile(file).toString()`. [remoteImages] is as in the document overload.
+ * string, such as `Uri.fromFile(file).toString()`. [remoteImages] and [linksEnabled] are as in the document
+ * overload.
  */
 @Composable
 fun RichText(
@@ -147,12 +153,13 @@ fun RichText(
     find: RichTextFindController? = null,
     baseUrl: String? = null,
     remoteImages: RichTextRemoteImages = RichTextRemoteImages.AUTOMATIC,
+    linksEnabled: Boolean = true,
 ) {
     val document = remember(markdown, baseUrl) {
         val parsed = RichTextDocument.parse(markdown)
         if (baseUrl != null) parsed.resolvingImageUrls(baseUrl) else parsed
     }
-    RichText(document, theme, modifier, highlights, onCurrentMatchBounds, find, remoteImages)
+    RichText(document, theme, modifier, highlights, onCurrentMatchBounds, find, remoteImages, linksEnabled)
 }
 
 // Immutable render context threaded through the block composables (Compose-resolved theme + colors + body size),
@@ -166,6 +173,7 @@ internal class RichTextScope(
     val highlights: RichTextHighlights?,
     val onCurrentMatchBounds: ((Rect?) -> Unit)?,
     val remoteImages: RichTextRemoteImages,
+    val linksEnabled: Boolean,
 ) {
     /** The highlights of segment [index], local to it; null when nothing lights it. */
     fun local(index: Int): RichTextLocalHighlights? = layout.localHighlights(index, highlights)
@@ -213,8 +221,9 @@ private fun HeadingView(block: RichTextBlock.Heading, color: Color, scope: RichT
     val local = scope.local(segmentIndex)
     // Memoize the AnnotatedString build so streaming re-renders (20 Hz) only rebuild when this block's content,
     // the resolved colors or its find highlights actually change, not on every recomposition.
-    val result = remember(block.inlines, color, scope.colors, local) {
-        buildRichInlines(block.inlines, scope.colors, baseColor = color, initialBold = true).withHighlights(local)
+    val result = remember(block.inlines, color, scope.colors, local, scope.linksEnabled) {
+        buildRichInlines(block.inlines, scope.colors, baseColor = color, initialBold = true, linksEnabled = scope.linksEnabled)
+            .withHighlights(local)
     }
     RichInlineText(
         result = result,
@@ -234,8 +243,8 @@ private fun ParagraphView(inlines: List<RichTextInline>, color: Color, scope: Ri
         return
     }
     val local = scope.local(segmentIndex)
-    val result = remember(inlines, color, scope.colors, local) {
-        buildRichInlines(inlines, scope.colors, baseColor = color).withHighlights(local)
+    val result = remember(inlines, color, scope.colors, local, scope.linksEnabled) {
+        buildRichInlines(inlines, scope.colors, baseColor = color, linksEnabled = scope.linksEnabled).withHighlights(local)
     }
     RichInlineText(
         result = result,

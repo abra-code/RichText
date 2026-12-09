@@ -27,6 +27,8 @@ final class TextKit2Coordinator {
     var contentGeneration = 0
     // The remote-image policy the current content was loaded under; a change re-runs the loading pass.
     var remoteImages: RichTextRemoteImages = .automatic
+    // The text view's delegate for link clicks (RichTextLinkOpener), made with the view.
+    var links: RichTextLinkOpener?
     #if canImport(UIKit)
     var heldImageTap: RichTextHeldImageTap?
     #endif
@@ -111,6 +113,7 @@ struct RichTextRepresentableTK2: NSViewRepresentable {
     let widthBehavior: RichTextWidthBehavior
     let highlights: RichTextHighlights?
     let remoteImages: RichTextRemoteImages
+    let openLink: (@MainActor (URL) -> Void)?
     let onCurrentMatchFrame: @MainActor (CGRect?) -> Void
 
     func makeCoordinator() -> TextKit2Coordinator {
@@ -123,6 +126,9 @@ struct RichTextRepresentableTK2: NSViewRepresentable {
     func makeNSView(context: Context) -> NSTextView {
         let (textView, owner) = RichTextAppKit.makeTextKit2View(attributed: attributed, metrics: metrics)
         context.coordinator.owner = owner
+        let links = RichTextLinkOpener()
+        links.attach(to: textView, open: openLink)
+        context.coordinator.links = links
         (textView as? RichTextHostSnapping)?.snapsToHostBounds = true   // SwiftUI adaptor fills its host
         (textView as? RichTextHeldImageClicking)?.onHeldImageClick = { [weak textView] attachment in
             guard let textView, let content = RichTextAppKit.currentContent(of: textView) else {
@@ -148,6 +154,7 @@ struct RichTextRepresentableTK2: NSViewRepresentable {
         } else if context.coordinator.remoteImages != remoteImages {
             startImageLoading(textView, context.coordinator)
         }
+        context.coordinator.links?.attach(to: textView, open: openLink)
         applyHighlightsTK2(highlights, layoutManager: textView.textLayoutManager, coordinator: context.coordinator,
                            containerOrigin: { [weak textView] in textView?.textContainerOrigin ?? .zero },
                            storageLength: { [weak textView] in textView?.textStorage?.length ?? 0 },
@@ -329,6 +336,7 @@ struct RichTextRepresentableTK2: UIViewRepresentable {
     let widthBehavior: RichTextWidthBehavior
     let highlights: RichTextHighlights?
     let remoteImages: RichTextRemoteImages
+    let openLink: (@MainActor (URL) -> Void)?
     let onCurrentMatchFrame: @MainActor (CGRect?) -> Void
 
     func makeCoordinator() -> TextKit2Coordinator {
@@ -340,6 +348,9 @@ struct RichTextRepresentableTK2: UIViewRepresentable {
     func makeUIView(context: Context) -> UITextView {
         let (textView, owner) = RichTextUIKit.makeTextKit2View(attributed: attributed, metrics: metrics)
         context.coordinator.owner = owner
+        let links = RichTextLinkOpener()
+        links.attach(to: textView, open: openLink)
+        context.coordinator.links = links
         let tap = RichTextHeldImageTap(textView: textView)
         tap.onTap = { [weak textView] attachment in
             guard let textView, let content = RichTextUIKit.currentContent(of: textView) else {
@@ -362,6 +373,7 @@ struct RichTextRepresentableTK2: UIViewRepresentable {
         } else if context.coordinator.remoteImages != remoteImages {
             startImageLoading(textView, context.coordinator)
         }
+        context.coordinator.links?.attach(to: textView, open: openLink)
         applyHighlightsTK2(highlights, layoutManager: textView.textLayoutManager, coordinator: context.coordinator,
                            containerOrigin: { [weak textView] in
                                let inset = textView?.textContainerInset ?? .zero

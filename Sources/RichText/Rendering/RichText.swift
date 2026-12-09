@@ -42,6 +42,10 @@ public struct RichText: View {
     private var widthBehavior: RichTextWidthBehavior = .fill
     private var highlights: RichTextHighlights?
     private var remoteImages: RichTextRemoteImages = .automatic
+    // What a click or tap on a link does (openLink); nil opens it through SwiftUI's openURL.
+    private var openLinkAction: (@MainActor (URL) -> Void)?
+    @Environment(\.openURL) private var openURL
+    @Environment(\.isEnabled) private var isEnabled
     // The current match's frame in this view's coordinates, reported by the representable after layout and
     // republished as an anchor preference (RichTextCurrentMatchAnchorKey) for an embedding scroller.
     @State private var currentMatchFrame: CGRect?
@@ -95,6 +99,17 @@ public struct RichText: View {
         return copy
     }
 
+    /// Returns a copy that calls `action` when the user clicks (taps) a link, in place of opening it. Without
+    /// it a link opens through SwiftUI's `openURL` action, so a host can decide what opens with
+    /// `.environment(\.openURL, ...)` too. In a disabled view (`.disabled(true)`) links do nothing, and look
+    /// as they do enabled, as in SwiftUI's Text. Only links the document keeps reach it: RichText shows
+    /// a link with another scheme than http, https, mailto or tel as plain text (`RichTextURLPolicy`).
+    public func openLink(_ action: @escaping @MainActor (URL) -> Void) -> RichText {
+        var copy = self
+        copy.openLinkAction = action
+        return copy
+    }
+
     /// The text as rendered - the string `RichTextSearch` ranges and `findHighlights` refer to.
     public var renderedText: String {
         attributed.string
@@ -130,12 +145,25 @@ public struct RichText: View {
         switch engine {
         case .textKit1:
             RichTextRepresentableTK1(attributed: attributed, widthBehavior: widthBehavior, highlights: highlights,
-                                     remoteImages: remoteImages, onCurrentMatchFrame: reportCurrentMatchFrame)
+                                     remoteImages: remoteImages, openLink: linkAction,
+                                     onCurrentMatchFrame: reportCurrentMatchFrame)
         case .textKit2:
             RichTextRepresentableTK2(attributed: attributed, metrics: metrics, widthBehavior: widthBehavior,
                                      highlights: highlights, remoteImages: remoteImages,
-                                     onCurrentMatchFrame: reportCurrentMatchFrame)
+                                     openLink: linkAction, onCurrentMatchFrame: reportCurrentMatchFrame)
         }
+    }
+
+    // What a link does: the openLink action, else SwiftUI's openURL; nothing in a disabled view.
+    private var linkAction: (@MainActor (URL) -> Void)? {
+        guard isEnabled else {
+            return nil
+        }
+        if let openLinkAction {
+            return openLinkAction
+        }
+        let openURL = openURL
+        return { url in openURL(url) }
     }
 
     private func reportCurrentMatchFrame(_ frame: CGRect?) {
@@ -162,6 +190,8 @@ private final class TextKitStack {
     var contentGeneration = 0
     // The remote-image policy the current content was loaded under; a change re-runs the loading pass.
     var remoteImages: RichTextRemoteImages = .automatic
+    // The text view's delegate for link clicks (RichTextLinkOpener), made with the view.
+    var links: RichTextLinkOpener?
     #if canImport(UIKit)
     var heldImageTap: RichTextHeldImageTap?
     #endif
@@ -348,6 +378,7 @@ private struct RichTextRepresentableTK1:NSViewRepresentable {
     let widthBehavior: RichTextWidthBehavior
     let highlights: RichTextHighlights?
     let remoteImages: RichTextRemoteImages
+    let openLink: (@MainActor (URL) -> Void)?
     let onCurrentMatchFrame: @MainActor (CGRect?) -> Void
 
     func makeCoordinator() -> TextKitStack {
@@ -377,6 +408,9 @@ private struct RichTextRepresentableTK1:NSViewRepresentable {
             }
             RichTextImageLoading.loadOnClick(attachment, in: stack.storage, reload: imageReload(textView, stack))
         }
+        let links = RichTextLinkOpener()
+        links.attach(to: textView, open: openLink)
+        stack.links = links
         RichTextDiagnostics.register(textView)
         textView.diag.note(textView, "make", "len=\(attributed.length)")
         startImageLoading(textView, stack)
@@ -395,6 +429,7 @@ private struct RichTextRepresentableTK1:NSViewRepresentable {
         } else if stack.remoteImages != remoteImages {
             startImageLoading(textView, stack)
         }
+        stack.links?.attach(to: textView, open: openLink)
         stack.layoutManager.highlights = highlights
         scheduleMatchFrame(textView, stack)
     }
@@ -464,6 +499,7 @@ private struct RichTextRepresentableTK1:UIViewRepresentable {
     let widthBehavior: RichTextWidthBehavior
     let highlights: RichTextHighlights?
     let remoteImages: RichTextRemoteImages
+    let openLink: (@MainActor (URL) -> Void)?
     let onCurrentMatchFrame: @MainActor (CGRect?) -> Void
 
     func makeCoordinator() -> TextKitStack {
@@ -489,6 +525,9 @@ private struct RichTextRepresentableTK1:UIViewRepresentable {
             RichTextImageLoading.loadOnClick(attachment, in: stack.storage, reload: imageReload(textView, stack))
         }
         stack.heldImageTap = tap
+        let links = RichTextLinkOpener()
+        links.attach(to: textView, open: openLink)
+        stack.links = links
         startImageLoading(textView, stack)
         return textView
     }
@@ -503,6 +542,7 @@ private struct RichTextRepresentableTK1:UIViewRepresentable {
         } else if stack.remoteImages != remoteImages {
             startImageLoading(textView, stack)
         }
+        stack.links?.attach(to: textView, open: openLink)
         stack.layoutManager.highlights = highlights
         scheduleMatchFrame(textView, stack)
     }

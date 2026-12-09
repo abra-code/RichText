@@ -41,6 +41,13 @@ Fetching an image is itself a disclosure: the request tells the image's host tha
 
 `data:` and local `file:` images always show. An image already in the shared cache shows in every mode, since showing cached bytes sends nothing. On Android it is the `remoteImages` parameter of the `RichText` composable (`RichTextRemoteImages.AUTOMATIC`, `ON_CLICK`, `NEVER`); a held image's placeholder says "Tap to load from ...".
 
+## Links
+
+Only http, https, mailto and tel links are links (`RichTextURLPolicy`); any other is plain text. A click (tap) on one opens it through the view, so the host decides what opens:
+- **Apple:** `RichText(...).openLink { url in ... }` takes the click. Without it the link opens through SwiftUI's `openURL` action, so `.environment(\.openURL, ...)` works too. In a disabled view (`.disabled(true)`) links look the same and do nothing, as in SwiftUI's Text.
+- **Linux:** `RichTextGtkView.openLink`, whose default opens the link with GtkUriLauncher. An insensitive view takes no clicks.
+- **Android:** the link opens through `LocalUriHandler`. `RichText(..., linksEnabled = false)`, for a disabled view, keeps the links' look and makes them no links.
+
 ## Find and highlight
 
 Three layers, each usable without the one above it:

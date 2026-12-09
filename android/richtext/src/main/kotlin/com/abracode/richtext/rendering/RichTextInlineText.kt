@@ -49,7 +49,8 @@ class RichTextInlineResult(
 }
 
 // The inherited inline context, mirroring the Swift renderInlines parameters. `color` is the inherited text
-// color (body at top level, secondary inside quotes); `link` is the allow-listed URL or null.
+// color (body at top level, secondary inside quotes); `link` is the allow-listed URL or null; `linksEnabled`
+// false draws a link's text as a link without making it one.
 private data class InlineContext(
     val bold: Boolean,
     val italic: Boolean,
@@ -57,22 +58,25 @@ private data class InlineContext(
     val link: String?,
     val color: Color,
     val colors: RichTextColors,
+    val linksEnabled: Boolean,
 )
 
 /**
  * Builds an [RichTextInlineResult] from [nodes]. [baseColor] is the inherited text color; [initialBold] starts
- * the run bold (headings render their inlines bold, per the Swift builder).
+ * the run bold (headings render their inlines bold, per the Swift builder). With [linksEnabled] false a link
+ * keeps its look but is no link: nothing to tap, as in a disabled view.
  */
 fun buildRichInlines(
     nodes: List<RichTextInline>,
     colors: RichTextColors,
     baseColor: Color,
     initialBold: Boolean = false,
+    linksEnabled: Boolean = true,
 ): RichTextInlineResult {
     val images = mutableListOf<RichTextInlineImageRef>()
     val codeSpans = mutableListOf<RichTextCodeSpan>()
     val text = buildAnnotatedString {
-        appendInlines(nodes, InlineContext(initialBold, italic = false, strike = false, link = null, color = baseColor, colors = colors), images, codeSpans)
+        appendInlines(nodes, InlineContext(initialBold, italic = false, strike = false, link = null, color = baseColor, colors = colors, linksEnabled = linksEnabled), images, codeSpans)
     }
     return RichTextInlineResult(text, images, codeSpans)
 }
@@ -98,8 +102,13 @@ private fun AnnotatedString.Builder.appendInlines(
             is RichTextInline.Link -> {
                 // Gate the tappable target on the allow-list: an allow-listed scheme becomes a real link,
                 // otherwise the text renders plain and non-tappable (a javascript:/file: target can never fire).
+                // With links off (a disabled view) an allowed link keeps its look and is no link.
                 if (RichTextURLPolicy.allowedLink(node.url) != null) {
-                    withLink(LinkAnnotation.Url(node.url)) {
+                    if (ctx.linksEnabled) {
+                        withLink(LinkAnnotation.Url(node.url)) {
+                            appendInlines(node.text, ctx.copy(link = node.url), images, codeSpans)
+                        }
+                    } else {
                         appendInlines(node.text, ctx.copy(link = node.url), images, codeSpans)
                     }
                 } else {
