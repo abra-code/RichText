@@ -313,7 +313,7 @@ private fun ListView(block: RichTextBlock.ListBlock, color: Color, scope: RichTe
     Column(verticalArrangement = Arrangement.spacedBy(scope.theme.listSpacing.dp)) {
         var base = segmentBase
         block.items.forEachIndexed { index, itemBlocks ->
-            val marker = if (block.ordered) "${block.start + index}." else "•"
+            val marker = if (block.ordered) "${block.start + index}." else "\u2022"
             ListItemView(marker, itemBlocks, color, scope, base)
             base += itemBlocks.sumOf { RichTextRenderedText.segmentCount(it) }
         }
