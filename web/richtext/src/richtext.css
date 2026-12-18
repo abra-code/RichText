@@ -13,7 +13,9 @@
    Inside the document the rules read private copies (--rt-i-*), so the fallbacks can follow dark mode while a
    value the host sets wins in both. */
 
-.rt-document {
+/* The private copies, on the document and on the find bar, which sits outside it. */
+.rt-document,
+.rt-find-bar {
     --rt-i-secondary: var(--rt-secondary, rgba(0, 0, 0, 0.5));
     --rt-i-link: var(--rt-link, #0068da);
     --rt-i-separator: var(--rt-separator, rgba(0, 0, 0, 0.1));
@@ -24,7 +26,9 @@
     --rt-i-list-spacing: var(--rt-list-spacing, 3px);
     --rt-i-indent: var(--rt-indent, 22px);
     --rt-i-cell-padding: var(--rt-cell-padding, 5px);
+}
 
+.rt-document {
     /* Blocks are flex items, so the space after one block and the space before the next add up, as paragraph
        spacing does in TextKit, instead of collapsing to the larger of the two. */
     display: flex;
@@ -34,7 +38,8 @@
     overflow-wrap: anywhere;
 }
 @media (prefers-color-scheme: dark) {
-    .rt-document {
+    .rt-document,
+    .rt-find-bar {
         --rt-i-secondary: var(--rt-secondary, rgba(255, 255, 255, 0.55));
         --rt-i-link: var(--rt-link, #419cff);
         --rt-i-separator: var(--rt-separator, rgba(255, 255, 255, 0.1));
@@ -171,3 +176,98 @@
    A highlight cannot round its corners. */
 ::highlight(rt-find-match) { background-color: var(--rt-find-match, rgba(255, 204, 0, 0.35)); }
 ::highlight(rt-find-current) { background-color: var(--rt-find-current, rgba(255, 149, 0, 0.55)); }
+
+/* The find bar (find/RichTextFindBar.js): a plain bar of a magnifier, the field, the count, previous and next, an
+   options menu and Close, as RichTextFindBar.swift draws it. Icons are masks filled with the text color, so a host
+   restyles them with color. */
+.rt-find-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    background: var(--rt-find-bar, rgba(246, 246, 246, 0.92));
+    border-bottom: 1px solid var(--rt-i-separator);
+    color: var(--rt-i-secondary);
+    /* The field and the menu use Canvas and CanvasText, which follow color-scheme, not the media query: without this
+       a page that declares no color-scheme gets black field text on the dark bar. */
+    color-scheme: light dark;
+}
+.rt-find-bar[hidden] { display: none; }
+.rt-find-field {
+    flex: 1 1 auto;
+    min-width: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    font: inherit;
+    color: CanvasText;
+    -webkit-appearance: none;
+    appearance: none;
+}
+.rt-find-field::-webkit-search-cancel-button { -webkit-appearance: none; }
+.rt-find-summary { flex: none; white-space: nowrap; font-size: 0.92em; font-variant-numeric: tabular-nums; }
+.rt-find-button {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    cursor: default;
+}
+.rt-find-button:disabled { opacity: 0.35; }
+.rt-find-button:focus-visible { outline: 2px solid var(--rt-i-link); outline-offset: 1px; }
+.rt-find-button::before,
+.rt-find-icon {
+    content: "";
+    display: block;
+    width: 14px;
+    height: 14px;
+    margin: auto;
+    background-color: currentColor;
+    -webkit-mask: var(--rt-find-glyph) center / contain no-repeat;
+    mask: var(--rt-find-glyph) center / contain no-repeat;
+}
+.rt-find-icon { flex: none; }
+.rt-find-magnifier { --rt-find-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='6.5' cy='6.5' r='4.75' fill='none' stroke='black' stroke-width='1.6'/%3E%3Cpath d='M10 10l4.5 4.5' stroke='black' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.rt-find-previous { --rt-find-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 10.5l5-5 5 5' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.rt-find-next { --rt-find-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 5.5l5 5 5-5' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.rt-find-options { --rt-find-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6.75' fill='none' stroke='black' stroke-width='1.3'/%3E%3Ccircle cx='5' cy='8' r='1.1'/%3E%3Ccircle cx='8' cy='8' r='1.1'/%3E%3Ccircle cx='11' cy='8' r='1.1'/%3E%3C/svg%3E"); }
+.rt-find-close { --rt-find-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M8 1a7 7 0 1 1 0 14A7 7 0 0 1 8 1zM5.4 4.3L4.3 5.4 6.9 8l-2.6 2.6 1.1 1.1L8 9.1l2.6 2.6 1.1-1.1L9.1 8l2.6-2.6-1.1-1.1L8 6.9z'/%3E%3C/svg%3E"); }
+.rt-find-menu-holder { position: relative; flex: none; display: flex; }
+.rt-find-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    min-width: 180px;
+    padding: 5px;
+    border-radius: 8px;
+    background: var(--rt-find-menu, Canvas);
+    color: CanvasText;
+    box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.15), 0 6px 20px rgba(0, 0, 0, 0.18);
+}
+.rt-find-menu[hidden] { display: none; }
+.rt-find-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 8px 3px 6px;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+}
+.rt-find-menu-item::before { content: ""; width: 12px; text-align: center; }
+.rt-find-menu-item[aria-checked="true"]::before { content: "\2713"; }
+.rt-find-menu-item:hover,
+.rt-find-menu-item:focus-visible { outline: none; background: var(--rt-i-link); color: white; }
+@media (prefers-color-scheme: dark) {
+    .rt-find-bar { background: var(--rt-find-bar, rgba(40, 40, 40, 0.92)); }
+}

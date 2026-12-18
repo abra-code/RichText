@@ -12,12 +12,15 @@
     .pane + .pane { border-left: 1px solid color-mix(in srgb, currentColor 15%, transparent); overflow: auto; }
     textarea { flex: 1; font: 12px ui-monospace, Menlo, monospace; resize: none; }
     .note { color: color-mix(in srgb, currentColor 55%, transparent); }
+    .find { padding: 0; gap: 0; overflow: hidden !important; }
+    .find:focus { outline: none; }
+    .document { flex: 1; min-height: 0; overflow: auto; padding: 12px; }
 </style>
 </head>
 <body>
 <div class="pane">
     <label>Fixture <select id="fixture"><option value="">(the text below)</option></select></label>
-    <span class="note" id="note">Fixtures load when the RichText repository is served over HTTP, for example python3 -m http.server from its root, then /web/richtext/demo.html.</span>
+    <span class="note" id="note">Fixtures load when the RichText repository is served over HTTP, for example python3 -m http.server from its root, then /web/richtext/demo.html. Click the document and press Command-F (Control-F) to find in it.</span>
     <textarea id="source" spellcheck="false"># RichText on the web
 
 A paragraph with **strong**, *emphasis*, ~~strikethrough~~, `inline code` and a [link](https://swift.org).
@@ -42,10 +45,13 @@ let greeting = "Hello"
 ![an image](https://example.test/image.png)
 </textarea>
 </div>
-<div class="pane" id="output"></div>
+<div class="pane find" id="find"><div class="document" id="output"></div></div>
 <script type="module">
 import { parseMarkdown } from "./src/markdown/RichTextMarkdownParser.js";
 import { renderDocument } from "./src/rendering/RichTextDOMRenderer.js";
+import { RichTextFindController } from "./src/find/RichTextFindController.js";
+import { RichTextFindHighlighter } from "./src/find/RichTextFindHighlighter.js";
+import { RichTextFindBar, attachFindKeys } from "./src/find/RichTextFindBar.js";
 
 const fixtures = ["autolinks", "blockquotes", "commonmark-common", "edge-blank", "emphasis", "escapes", "fenced-code", "headings",
     "images-broken", "inline-code", "links-references", "lists", "mixed-flagship", "paragraphs-breaks", "pathological", "tables",
@@ -53,6 +59,13 @@ const fixtures = ["autolinks", "blockquotes", "commonmark-common", "edge-blank",
 const select = document.getElementById("fixture");
 const source = document.getElementById("source");
 const output = document.getElementById("output");
+// Find: the bar above the document, the keys while the focus is in it, the matches painted in the scrolling pane.
+const findPane = document.getElementById("find");
+const controller = new RichTextFindController();
+const bar = new RichTextFindBar(controller, { returnFocus: () => findPane.focus() });
+findPane.prepend(bar.element);
+attachFindKeys(findPane, controller);
+const highlighter = new RichTextFindHighlighter(controller, output);
 for (const name of fixtures) {
     const option = document.createElement("option");
     option.value = name;
@@ -67,6 +80,7 @@ function show() {
         anchor.rel = "noopener noreferrer";
         return anchor;
     } }));
+    highlighter.documentChanged();
 }
 select.addEventListener("change", async () => {
     if (!select.value) return;

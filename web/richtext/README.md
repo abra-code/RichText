@@ -21,6 +21,9 @@ runs in a browser and in Node, and uses only the JavaScript standard library.
   current match, "3 of 12"), a port of the Kotlin `RichTextFindController.kt`. `src/find/RichTextFindHighlighter.js`
   binds it to a rendered document: it searches the text of the drawn blocks, paints the matches with the CSS Custom
   Highlight API (no change to the DOM) and scrolls the current match into view.
+  `src/find/RichTextFindBar.js`: the find bar (the field, the count, previous and next, an options menu, Close), a
+  port of `RichTextFindBar.swift`, and `attachFindKeys`, which gives a container Command-F, Command-G, Shift-Command-G
+  and Escape (Control off a Mac) only while the focus is inside it. demo.html shows them.
 - `src/richtext.css`: the look, with the metrics of the Apple renderer at macOS sizes. The colors and the main lengths are
   a `--rt-*` variable a page can set (see the top of the file); the defaults follow light and dark mode.
 
@@ -35,4 +38,4 @@ HTTP (for example `python3 -m http.server` from its root) and open `/web/richtex
 `/web/richtext/demo.html?fixture=mixed-flagship`.
 
 Run the tests with `cd web/richtext && node --test`: the parse trees of every Fixtures/markdown/*.md against
-Fixtures/expected/*.json, the rendered structure against Fixtures/expected/*.html, the URL policy, the search engine (the cases of RichTextSearchTest.kt), and the find controller and highlighter (the cases of RichTextFindControllerTest.kt).
+Fixtures/expected/*.json, the rendered structure against Fixtures/expected/*.html, the URL policy, the search engine (the cases of RichTextSearchTest.kt), the find controller and highlighter (the cases of RichTextFindControllerTest.kt), and the find bar and keys.
