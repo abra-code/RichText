@@ -7,6 +7,7 @@
 //   <name>.html  - RichTextHTMLSerializer.fragment(from:) output (byte-for-byte)
 // The Kotlin side re-derives both from its own port and compares byte-for-byte; any parser or serializer
 // drift between the two platforms fails there.
+// The JavaScript port (web/richtext, `node --test`) compares the JSON the same way; it has no serializer.
 //
 // Two modes, selected by the RICHTEXT_EMIT_FIXTURES environment variable:
 //   set   -> EMIT: (re)write the expected files from the current Swift output.
