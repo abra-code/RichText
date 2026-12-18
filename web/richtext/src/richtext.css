@@ -10,6 +10,7 @@
      --rt-indent         list and quote indent (22px)           --rt-cell-padding table cell padding (5px)
      --rt-h1-size ... --rt-h6-size   heading sizes (em)
      --rt-find-match     every find match                       --rt-find-current the current find match
+     --rt-syntax-keyword, --rt-syntax-string, --rt-syntax-number, --rt-syntax-comment   code colors
    Inside the document the rules read private copies (--rt-i-*), so the fallbacks can follow dark mode while a
    value the host sets wins in both. */
 
@@ -26,6 +27,10 @@
     --rt-i-list-spacing: var(--rt-list-spacing, 3px);
     --rt-i-indent: var(--rt-indent, 22px);
     --rt-i-cell-padding: var(--rt-cell-padding, 5px);
+    --rt-i-syntax-keyword: var(--rt-syntax-keyword, rgb(203, 48, 224));
+    --rt-i-syntax-string: var(--rt-syntax-string, rgb(255, 56, 60));
+    --rt-i-syntax-number: var(--rt-syntax-number, rgb(0, 136, 255));
+    --rt-i-syntax-comment: var(--rt-syntax-comment, rgb(52, 199, 89));
 }
 
 .rt-document {
@@ -44,6 +49,10 @@
         --rt-i-link: var(--rt-link, #419cff);
         --rt-i-separator: var(--rt-separator, rgba(255, 255, 255, 0.1));
         --rt-i-code-fill: var(--rt-code-fill, rgba(255, 255, 255, 0.1));
+        --rt-i-syntax-keyword: var(--rt-syntax-keyword, rgb(219, 52, 242));
+        --rt-i-syntax-string: var(--rt-syntax-string, rgb(255, 66, 69));
+        --rt-i-syntax-number: var(--rt-syntax-number, rgb(0, 145, 255));
+        --rt-i-syntax-comment: var(--rt-syntax-comment, rgb(48, 209, 88));
     }
 }
 
@@ -170,6 +179,13 @@
     color: var(--rt-i-secondary);
     vertical-align: baseline;
 }
+
+/* Syntax colors (rendering/RichTextSyntaxTokenizer.js): the macOS 27 system purple, red, blue and green that
+   RichTextSyntaxHighlighter.swift uses, in light and dark mode. */
+.rt-document .rt-syntax-keyword { color: var(--rt-i-syntax-keyword); }
+.rt-document .rt-syntax-string { color: var(--rt-i-syntax-string); }
+.rt-document .rt-syntax-number { color: var(--rt-i-syntax-number); }
+.rt-document .rt-syntax-comment { color: var(--rt-i-syntax-comment); }
 
 /* An image (rendering/RichTextImages.js): its natural size, scaled down only to the column, never up; in a table
    cell never wider than 320. Until it shows, a 240 by 120 box (narrower in a narrow column) with the label in 12px

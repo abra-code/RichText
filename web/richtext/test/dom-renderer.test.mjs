@@ -87,7 +87,8 @@ test("every fixture renders the structure of the Swift HTML serializer", () => {
             continue;
         }
         const blocks = parseMarkdown(readFileSync(join(fixturesDir, "markdown", file), "utf8"));
-        const root = renderDocument(blocks, { document: createStubDocument(), makeImage: serializerImage });
+        // The serializer draws code plain: no syntax colors here (the tokenizer has its own tests).
+        const root = renderDocument(blocks, { document: createStubDocument(), makeImage: serializerImage, syntaxHighlighting: false });
         const expected = tokensOfHTML(readFileSync(htmlPath, "utf8"));
         const actual = tokensOfDOM(root);
         const n = Math.min(expected.length, actual.length);

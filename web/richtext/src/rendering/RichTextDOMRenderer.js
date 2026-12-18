@@ -13,9 +13,14 @@
 //                          show. The default is a placeholder that shows the alt text, so no image loads unless the
 //                          host makes one load.
 //
+// A fenced code block with a language is colored by RichTextSyntaxTokenizer.js (keywords, strings, numbers,
+// comments as rt-syntax-* spans), as RichTextTheme.syntaxHighlighting does on Apple; options.syntaxHighlighting
+// false draws every code block plain.
+//
 // A link whose target is refused (javascript:, a relative path, ...) keeps its text, plain, as on Apple.
 
 import { allowedLink } from "../RichTextURLPolicy.js";
+import { syntaxProfile, tokenize } from "./RichTextSyntaxTokenizer.js";
 
 /** The placeholder text of an image that is not shown: its alt text, or "Image" when it has none. */
 export function imagePlaceholderText(alt) {
@@ -56,6 +61,22 @@ class Renderer {
         this.makeLink = typeof makeLink === "function" ? (url, source) => makeLink(url, source) : (url, source) => defaultMakeLink(url, source, this.doc);
         this.makeImage = typeof options.makeImage === "function" ? options.makeImage : defaultMakeImage;
         this.inTableCell = false;
+        this.syntaxHighlighting = options.syntaxHighlighting !== false;
+    }
+
+    // The code as text nodes, with each token of its language in an rt-syntax-<type> span.
+    codeText(text, language, parent) {
+        const tokens = this.syntaxHighlighting ? tokenize(text, syntaxProfile(language)) : [];
+        let at = 0;
+        for (const token of tokens) {
+            if (token.start < at || token.length <= 0) continue;
+            if (token.start > at) parent.appendChild(this.doc.createTextNode(text.slice(at, token.start)));
+            const span = this.element("span", "rt-syntax-" + token.type);
+            span.appendChild(this.doc.createTextNode(text.slice(token.start, token.start + token.length)));
+            parent.appendChild(span);
+            at = token.start + token.length;
+        }
+        if (at < text.length || tokens.length === 0) parent.appendChild(this.doc.createTextNode(text.slice(at)));
     }
 
     element(tag, className) {
@@ -97,7 +118,7 @@ class Renderer {
             if (language) {
                 code.className = "language-" + language;
             }
-            code.appendChild(this.doc.createTextNode(String(block.code ?? "")));
+            this.codeText(String(block.code ?? ""), block.language, code);
             pre.appendChild(code);
             return pre;
         }
