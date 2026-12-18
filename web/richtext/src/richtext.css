@@ -9,6 +9,7 @@
      --rt-block-spacing  space after a block (9px)              --rt-list-spacing space after a list line (3px)
      --rt-indent         list and quote indent (22px)           --rt-cell-padding table cell padding (5px)
      --rt-h1-size ... --rt-h6-size   heading sizes (em)
+     --rt-find-match     every find match                       --rt-find-current the current find match
    Inside the document the rules read private copies (--rt-i-*), so the fallbacks can follow dark mode while a
    value the host sets wins in both. */
 
@@ -164,3 +165,9 @@
     color: var(--rt-i-secondary);
     vertical-align: baseline;
 }
+
+/* Find (find/RichTextFindHighlighter.js): every match on a translucent yellow, the current one on a stronger orange,
+   as RichTextHighlightStyle draws them on Apple and Android; translucent, so the text stays readable in dark mode.
+   A highlight cannot round its corners. */
+::highlight(rt-find-match) { background-color: var(--rt-find-match, rgba(255, 204, 0, 0.35)); }
+::highlight(rt-find-current) { background-color: var(--rt-find-current, rgba(255, 149, 0, 0.55)); }

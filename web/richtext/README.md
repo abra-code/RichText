@@ -17,6 +17,10 @@ runs in a browser and in Node, and uses only the JavaScript standard library.
   diacritic folding, whole words, a limit, and regular expressions with the Unicode `\d`, `\w` and `\b` of ICU.
   `src/search/RichTextPlainText.js`: a document as the plain text a reader sees, for indexing. Ports of the Kotlin
   `RichTextSearch.kt`.
+- `src/find/RichTextFindController.js`: the state behind a find bar over one document (query, options, matches, the
+  current match, "3 of 12"), a port of the Kotlin `RichTextFindController.kt`. `src/find/RichTextFindHighlighter.js`
+  binds it to a rendered document: it searches the text of the drawn blocks, paints the matches with the CSS Custom
+  Highlight API (no change to the DOM) and scrolls the current match into view.
 - `src/richtext.css`: the look, with the metrics of the Apple renderer at macOS sizes. The colors and the main lengths are
   a `--rt-*` variable a page can set (see the top of the file); the defaults follow light and dark mode.
 
@@ -31,4 +35,4 @@ HTTP (for example `python3 -m http.server` from its root) and open `/web/richtex
 `/web/richtext/demo.html?fixture=mixed-flagship`.
 
 Run the tests with `cd web/richtext && node --test`: the parse trees of every Fixtures/markdown/*.md against
-Fixtures/expected/*.json, the rendered structure against Fixtures/expected/*.html, the URL policy, and the search engine (the cases of RichTextSearchTest.kt).
+Fixtures/expected/*.json, the rendered structure against Fixtures/expected/*.html, the URL policy, the search engine (the cases of RichTextSearchTest.kt), and the find controller and highlighter (the cases of RichTextFindControllerTest.kt).
