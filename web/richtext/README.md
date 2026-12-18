@@ -13,6 +13,10 @@ runs in a browser and in Node, and uses only the JavaScript standard library.
   showing its alt text, so nothing loads unless the host loads it.
 - `src/RichTextURLPolicy.js`: the link and image allow-lists of Sources/RichText/RichTextURLPolicy.swift. Links
   are http, https, mailto and tel; images http, https, data and file; only absolute URLs pass.
+- `src/search/RichTextSearch.js`: the find engine (`ranges`, `matches` with snippets, `isValidQuery`): case and
+  diacritic folding, whole words, a limit, and regular expressions with the Unicode `\d`, `\w` and `\b` of ICU.
+  `src/search/RichTextPlainText.js`: a document as the plain text a reader sees, for indexing. Ports of the Kotlin
+  `RichTextSearch.kt`.
 - `src/richtext.css`: the look, with the metrics of the Apple renderer at macOS sizes. The colors and the main lengths are
   a `--rt-*` variable a page can set (see the top of the file); the defaults follow light and dark mode.
 
@@ -27,4 +31,4 @@ HTTP (for example `python3 -m http.server` from its root) and open `/web/richtex
 `/web/richtext/demo.html?fixture=mixed-flagship`.
 
 Run the tests with `cd web/richtext && node --test`: the parse trees of every Fixtures/markdown/*.md against
-Fixtures/expected/*.json, the rendered structure against Fixtures/expected/*.html, and the URL policy.
+Fixtures/expected/*.json, the rendered structure against Fixtures/expected/*.html, the URL policy, and the search engine (the cases of RichTextSearchTest.kt).
