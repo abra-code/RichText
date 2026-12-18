@@ -1,0 +1,166 @@
+/* The look of a document drawn by RichTextDOMRenderer.js. The metrics are those of the Apple renderer
+   (Sources/RichText/Rendering/RichTextAttributedBuilder.swift, RichTextLayoutManager.swift, RichTextTheme.swift) at the
+   macOS sizes, in em of the body font where Apple uses a text style and in px where it uses a fixed length.
+
+   A host sets any --rt-* variable on the document or an ancestor:
+     --rt-secondary      list markers, quoted text              --rt-link         link text
+     --rt-separator      quote bar, rule, table grid            --rt-code-fill    code blocks, inline code, table header
+     --rt-mono           the code font family                   --rt-code-scale   code size against the body (0.94)
+     --rt-block-spacing  space after a block (9px)              --rt-list-spacing space after a list line (3px)
+     --rt-indent         list and quote indent (22px)           --rt-cell-padding table cell padding (5px)
+     --rt-h1-size ... --rt-h6-size   heading sizes (em)
+   Inside the document the rules read private copies (--rt-i-*), so the fallbacks can follow dark mode while a
+   value the host sets wins in both. */
+
+.rt-document {
+    --rt-i-secondary: var(--rt-secondary, rgba(0, 0, 0, 0.5));
+    --rt-i-link: var(--rt-link, #0068da);
+    --rt-i-separator: var(--rt-separator, rgba(0, 0, 0, 0.1));
+    --rt-i-code-fill: var(--rt-code-fill, rgba(0, 0, 0, 0.1));
+    --rt-i-mono: var(--rt-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+    --rt-i-code-scale: var(--rt-code-scale, 0.94);
+    --rt-i-block-spacing: var(--rt-block-spacing, 9px);
+    --rt-i-list-spacing: var(--rt-list-spacing, 3px);
+    --rt-i-indent: var(--rt-indent, 22px);
+    --rt-i-cell-padding: var(--rt-cell-padding, 5px);
+
+    /* Blocks are flex items, so the space after one block and the space before the next add up, as paragraph
+       spacing does in TextKit, instead of collapsing to the larger of the two. */
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+@media (prefers-color-scheme: dark) {
+    .rt-document {
+        --rt-i-secondary: var(--rt-secondary, rgba(255, 255, 255, 0.55));
+        --rt-i-link: var(--rt-link, #419cff);
+        --rt-i-separator: var(--rt-separator, rgba(255, 255, 255, 0.1));
+        --rt-i-code-fill: var(--rt-code-fill, rgba(255, 255, 255, 0.1));
+    }
+}
+
+.rt-document :is(.rt-heading, .rt-paragraph, .rt-code-block, .rt-quote, .rt-list, .rt-rule, .rt-table) {
+    margin: 0 0 var(--rt-i-block-spacing);
+    min-width: 0;
+}
+/* No space before the first block or after the last one, a heading, a code block and a rule included (the doubled
+   class wins over their rules below). Not measured on Apple yet. */
+.rt-document.rt-document > :first-child { margin-top: 0; }
+.rt-document.rt-document > :last-child { margin-bottom: 0; }
+
+/* Headings: bold, the title text styles, 0.6 of the block spacing before and 0.5 after. */
+.rt-document .rt-heading {
+    margin-top: calc(var(--rt-i-block-spacing) * 0.6);
+    margin-bottom: calc(var(--rt-i-block-spacing) * 0.5);
+    font-weight: 700;
+    line-height: normal;
+}
+.rt-document .rt-h1 { font-size: var(--rt-h1-size, 1.6923em); }    /* title1: 22 over a 13 body */
+.rt-document .rt-h2 { font-size: var(--rt-h2-size, 1.3077em); }    /* title2: 17 */
+.rt-document .rt-h3 { font-size: var(--rt-h3-size, 1.1538em); }    /* title3: 15 */
+.rt-document .rt-h4 { font-size: var(--rt-h4-size, 1em); }         /* headline: 13 bold */
+.rt-document .rt-h5 { font-size: var(--rt-h5-size, 0.8462em); }    /* subheadline: 11 */
+.rt-document .rt-h6 { font-size: var(--rt-h6-size, 0.8462em); }
+
+/* A code block: the fill spans the column, 3 above and below the text, which is 10 in from each side and 2 below
+   the block above. The padding of 3 replaces 3 of the margins, so the text sits where Apple puts it. Its lines wrap at
+   the width, as Apple draws a code block as one wrapped paragraph; a long line never widens the document. */
+.rt-document .rt-code-block {
+    margin: -1px 1px calc(var(--rt-i-block-spacing) - 3px);
+    padding: 3px 10px;
+    border-radius: 6px;
+    background: var(--rt-i-code-fill);
+    font-family: var(--rt-i-mono);
+    font-size: calc(1em * var(--rt-i-code-scale));
+    line-height: normal;
+    white-space: pre-wrap;
+}
+.rt-document .rt-code-block > code { font: inherit; }
+
+/* Inline code: a rounded pill 2 wider and 1 taller than the text on each side; the negative margins keep the
+   line as it is, since Apple draws the pill without moving the text. */
+.rt-document .rt-code {
+    margin-inline: -2px;
+    padding: 1px 2px;
+    border-radius: 3px;
+    background: var(--rt-i-code-fill);
+    font-family: var(--rt-i-mono);
+    font-size: calc(1em * var(--rt-i-code-scale));
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+}
+
+/* A quote: indented, in the secondary color, with a 3 wide rounded bar 10 in from its own edge. */
+.rt-document .rt-quote {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    padding-inline-start: var(--rt-i-indent);
+    color: var(--rt-i-secondary);
+}
+.rt-document .rt-quote::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: calc(var(--rt-i-indent) - 12px);
+    width: 3px;
+    border-radius: 1.5px;
+    background: var(--rt-i-separator);
+}
+.rt-document .rt-quote > :last-child { margin-bottom: 0; }
+
+/* Lists: the content one indent in, the markers in the secondary color, each line 3 apart. Other blocks in an item
+   keep their own spacing. */
+.rt-document .rt-list {
+    margin-bottom: 0;
+    padding-inline-start: var(--rt-i-indent);
+}
+/* A bullet at every level, as Apple draws it (a browser draws a nested one as a circle). */
+.rt-document ul.rt-list { list-style-type: disc; }
+.rt-document .rt-list-item::marker { color: var(--rt-i-secondary); }
+.rt-document .rt-list-item > .rt-paragraph:first-child { margin-bottom: var(--rt-i-list-spacing); }
+.rt-document .rt-list-item > .rt-list { margin-bottom: 0; }
+.rt-document .rt-list-item:empty { min-height: 1lh; margin-bottom: var(--rt-i-list-spacing); }
+
+/* A rule: a 1 line across the column, in an 11 tall line with the block spacing before and after it. */
+.rt-document .rt-rule {
+    box-sizing: content-box;
+    height: 1px;
+    margin: calc(var(--rt-i-block-spacing) + 5px) 1px calc(var(--rt-i-block-spacing) + 5px);
+    border: none;
+    background: var(--rt-i-separator);
+}
+
+/* A table: a 1 grid in the separator color, the header row bold on the code fill, cells sized to their content. */
+.rt-document .rt-table {
+    align-self: flex-start;
+    max-width: 100%;
+    border-collapse: collapse;
+}
+.rt-document .rt-table :is(th, td) {
+    padding: var(--rt-i-cell-padding);
+    border: 1px solid var(--rt-i-separator);
+    text-align: start;
+    vertical-align: top;
+}
+.rt-document .rt-table th { background: var(--rt-i-code-fill); font-weight: 700; }
+.rt-document .rt-table .rt-align-left { text-align: left; }
+.rt-document .rt-table .rt-align-center { text-align: center; }
+.rt-document .rt-table .rt-align-right { text-align: right; }
+
+.rt-document .rt-link { color: var(--rt-i-link); text-decoration: underline; }
+.rt-document strong { font-weight: 700; }
+.rt-document del { text-decoration: line-through; }
+
+/* An image that is not shown: its alt text in the secondary color, in a rounded frame. */
+.rt-document .rt-image-placeholder {
+    display: inline-block;
+    max-width: 100%;
+    padding: 0 4px;
+    border: 1px solid var(--rt-i-separator);
+    border-radius: 4px;
+    color: var(--rt-i-secondary);
+    vertical-align: baseline;
+}

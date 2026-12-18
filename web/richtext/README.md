@@ -1,10 +1,30 @@
 # richtext-markdown (web)
 
-A plain JavaScript (ES modules) port of the RichText Markdown parser: the block and inline parser, the
-autolinker and the document model. It runs in a browser and in Node, and uses only the language's standard library.
+A plain JavaScript (ES modules) port of the RichText Markdown parser and an HTML renderer for its documents. It
+runs in a browser and in Node, and uses only the JavaScript standard library.
 
-It is a port of the Kotlin parser under android/richtext and of the normative Swift parser under
-Sources/RichText, and is kept in step with them: same names, same structure, same output.
+- `src/markdown`, `src/model`, `src/RichTextHelpers.js`: the block and inline parser, the autolinker and the
+  document model. A port of the Kotlin parser under android/richtext and of the normative Swift parser under
+  Sources/RichText, kept in step with them: same names, same structure, same output.
+- `src/rendering/RichTextDOMRenderer.js`: `renderDocument(blocks, options)` draws a parsed document as semantic
+  HTML (headings, paragraphs, lists, quotes, code, a real table) in a `div.rt-document`. It builds nodes with
+  `createElement` and text nodes only, never from HTML strings. The host decides what a link and an image
+  become (`makeLink`, `makeImage`); by default an allowed link is an `<a href>` and an image is a placeholder
+  showing its alt text, so nothing loads unless the host loads it.
+- `src/RichTextURLPolicy.js`: the link and image allow-lists of Sources/RichText/RichTextURLPolicy.swift. Links
+  are http, https, mailto and tel; images http, https, data and file; only absolute URLs pass.
+- `src/richtext.css`: the look, with the metrics of the Apple renderer at macOS sizes. The colors and the main lengths are
+  a `--rt-*` variable a page can set (see the top of the file); the defaults follow light and dark mode.
 
-Run the parity test (every Fixtures/markdown/*.md against Fixtures/expected/*.json) with:
-`cd web/richtext && node --test`
+```js
+import { parseMarkdown } from "./src/markdown/RichTextMarkdownParser.js";
+import { renderDocument } from "./src/rendering/RichTextDOMRenderer.js";
+container.replaceChildren(renderDocument(parseMarkdown(text)));
+```
+
+`demo.html` shows a text box beside its rendering. To load the shared fixtures in it, serve the repository over
+HTTP (for example `python3 -m http.server` from its root) and open `/web/richtext/demo.html`, or
+`/web/richtext/demo.html?fixture=mixed-flagship`.
+
+Run the tests with `cd web/richtext && node --test`: the parse trees of every Fixtures/markdown/*.md against
+Fixtures/expected/*.json, the rendered structure against Fixtures/expected/*.html, and the URL policy.

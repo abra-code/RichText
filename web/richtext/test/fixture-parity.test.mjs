@@ -10,8 +10,9 @@ import { parseMarkdown } from "../src/markdown/RichTextMarkdownParser.js";
 // (Tests/RichTextTests/RichTextFixtureEmitterTests.swift); this suite asserts the JavaScript port reproduces
 // them byte-for-byte. For every markdown file in `Fixtures/markdown/` it checks that the JavaScript parse tree,
 // re-encoded to the SAME canonical JSON, equals `Fixtures/expected/<name>.json`. It is a port of
-// android/richtext/.../RichTextFixtureParityTest.kt for the parse tree only: the HTML comparison
-// (`Fixtures/expected/<name>.html`) is skipped because the HTML serializer is not ported.
+// android/richtext/.../RichTextFixtureParityTest.kt for the parse tree only. The HTML serializer is not
+// ported, so `Fixtures/expected/<name>.html` is not compared byte for byte; dom-renderer.test.mjs checks that the
+// DOM renderer builds the same structure (tags and text).
 //
 // The canonical JSON writer below MUST stay byte-identical to the Swift `FixtureJSON` and the Kotlin
 // `FixtureJson` (same key order, same minimal escaping, same 2-space indentation, same trailing newline).

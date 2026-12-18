@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RichText web renderer</title>
+<link rel="stylesheet" href="src/richtext.css">
+<style>
+    :root { color-scheme: light dark; }
+    body { margin: 0; font: 13px/normal system-ui, -apple-system, sans-serif; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); height: 100vh; }
+    .pane { display: flex; flex-direction: column; min-height: 0; padding: 12px; gap: 8px; }
+    .pane + .pane { border-left: 1px solid color-mix(in srgb, currentColor 15%, transparent); overflow: auto; }
+    textarea { flex: 1; font: 12px ui-monospace, Menlo, monospace; resize: none; }
+    .note { color: color-mix(in srgb, currentColor 55%, transparent); }
+</style>
+</head>
+<body>
+<div class="pane">
+    <label>Fixture <select id="fixture"><option value="">(the text below)</option></select></label>
+    <span class="note" id="note">Fixtures load when the RichText repository is served over HTTP, for example python3 -m http.server from its root, then /web/richtext/demo.html.</span>
+    <textarea id="source" spellcheck="false"># RichText on the web
+
+A paragraph with **strong**, *emphasis*, ~~strikethrough~~, `inline code` and a [link](https://swift.org).
+
+> A quote
+> > nested
+
+1. One
+2. Two
+   - nested
+
+| Left | Center | Right |
+| :-- | :-: | --: |
+| a | b | c |
+
+---
+
+```swift
+let greeting = "Hello"
+```
+
+![an image](https://example.test/image.png)
+</textarea>
+</div>
+<div class="pane" id="output"></div>
+<script type="module">
+import { parseMarkdown } from "./src/markdown/RichTextMarkdownParser.js";
+import { renderDocument } from "./src/rendering/RichTextDOMRenderer.js";
+
+const fixtures = ["autolinks", "blockquotes", "commonmark-common", "edge-blank", "emphasis", "escapes", "fenced-code", "headings",
+    "images-broken", "inline-code", "links-references", "lists", "mixed-flagship", "paragraphs-breaks", "pathological", "tables",
+    "thematic-breaks", "unicode"];
+const select = document.getElementById("fixture");
+const source = document.getElementById("source");
+const output = document.getElementById("output");
+for (const name of fixtures) {
+    const option = document.createElement("option");
+    option.value = name;
+    option.textContent = name;
+    select.append(option);
+}
+function show() {
+    output.replaceChildren(renderDocument(parseMarkdown(source.value), { makeLink: (url) => {
+        const anchor = document.createElement("a");
+        anchor.href = url.href;
+        anchor.target = "_blank";
+        anchor.rel = "noopener noreferrer";
+        return anchor;
+    } }));
+}
+select.addEventListener("change", async () => {
+    if (!select.value) return;
+    try {
+        const response = await fetch("../../Fixtures/markdown/" + select.value + ".md");
+        if (!response.ok) throw new Error(String(response.status));
+        source.value = await response.text();
+        document.getElementById("note").textContent = "Fixture " + select.value + " loaded.";
+        show();
+    } catch (error) {
+        document.getElementById("note").textContent = "Could not load the fixture (" + error.message + "): serve the repository over HTTP.";
+    }
+});
+source.addEventListener("input", show);
+const asked = new URLSearchParams(location.search).get("fixture");
+if (asked && fixtures.includes(asked)) {
+    select.value = asked;
+    select.dispatchEvent(new Event("change"));
+} else {
+    show();
+}
+</script>
+</body>
+</html>
