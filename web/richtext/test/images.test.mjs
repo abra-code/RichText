@@ -117,3 +117,155 @@ test("three slashes against a web page stay relative, as they never load on Appl
     assert.deepEqual(resolved("![a](///a.png)", "https://example.test/docs/"), ["///a.png"], "not a host named a.png");
     assert.deepEqual(resolved("![a](///a.png)", file), ["file:///a.png"], "a file base gives the root, as in Swift");
 });
+
+// The image element: what each image becomes under each remote image setting (RichTextRemoteImagesTests.swift).
+import { createStubDocument } from "./dom-stub.mjs";
+import { createImageMaker, remoteImagesMode } from "../src/rendering/RichTextImages.js";
+import { renderDocument } from "../src/rendering/RichTextDOMRenderer.js";
+import { documentText } from "../src/find/RichTextFindHighlighter.js";
+
+function imageFrame(url, options = {}, alt = "chart", inTableCell = false) {
+    const document = createStubDocument();
+    const make = options.maker ?? createImageMaker(options);
+    return make({ alt, url, inTableCell, document });
+}
+
+const only = (frame) => {
+    assert.equal(frame.childNodes.length, 1);
+    return frame.childNodes[0];
+};
+
+test("an unknown remote image setting fails closed", () => {
+    assert.equal(remoteImagesMode(undefined), "automatic");
+    assert.equal(remoteImagesMode("never"), "never");
+    assert.equal(remoteImagesMode("onClick"), "onClick");
+    assert.equal(remoteImagesMode("sometimes"), "onClick");
+    assert.equal(remoteImagesMode(""), "onClick");
+});
+
+test("an automatic remote image loads at once without a referrer, behind a loading placeholder", () => {
+    let changes = 0;
+    const frame = imageFrame("https://charts.example/c.png", { onChange: () => changes++ });
+    assert.equal(frame.className, "rt-image");
+    const box = only(frame);
+    assert.equal(box.tagName, "SPAN");
+    assert.equal(box.getAttribute("aria-label"), "chart");
+    assert.notEqual(box.getAttribute("data-rt-find-skip"), null);
+    assert.equal(changes, 0, "nothing changed until the image loads");
+});
+
+test("a loaded image replaces its placeholder, and a failed one says unavailable", () => {
+    const document = createStubDocument();
+    const created = [];
+    const createElement = document.createElement;
+    document.createElement = (tag) => {
+        const element = createElement(tag);
+        if (tag === "img") created.push(element);
+        return element;
+    };
+    let changes = 0;
+    const make = createImageMaker({ onChange: () => changes++ });
+    const frame = make({ alt: "chart", url: "https://charts.example/c.png", inTableCell: true, document });
+    assert.equal(frame.className, "rt-image rt-image-in-cell");
+    assert.equal(created.length, 1);
+    const img = created[0];
+    assert.equal(img.getAttribute("src"), "https://charts.example/c.png");
+    assert.equal(img.getAttribute("referrerpolicy"), "no-referrer");
+    assert.equal(img.getAttribute("decoding"), "async");
+    assert.equal(img.getAttribute("alt"), "chart");
+    img.dispatch("load");
+    assert.equal(only(frame), img);
+    assert.equal(changes, 1);
+
+    const failing = make({ alt: "chart", url: "https://charts.example/missing.png", inTableCell: false, document });
+    created[1].dispatch("error");
+    assert.equal(only(failing).getAttribute("aria-label"), "chart (unavailable)");
+    assert.equal(changes, 2);
+    created[1].dispatch("load");
+    assert.equal(only(failing).getAttribute("aria-label"), "chart (unavailable)", "a late load after the failure is ignored");
+});
+
+test("an image the policy refuses never loads", () => {
+    for (const url of ["javascript:alert(1)", "img/a.png", "", "blob:https://x.test/1"]) {
+        const document = createStubDocument();
+        let made = 0;
+        const createElement = document.createElement;
+        document.createElement = (tag) => {
+            if (tag === "img") made++;
+            return createElement(tag);
+        };
+        const frame = createImageMaker()({ alt: "a", url, inTableCell: false, document });
+        assert.equal(made, 0, url);
+        assert.equal(only(frame).getAttribute("aria-label"), "a (unavailable)", url);
+    }
+});
+
+test("under onClick a remote image waits for a click on a button naming its host", () => {
+    const document = createStubDocument();
+    const created = [];
+    const createElement = document.createElement;
+    document.createElement = (tag) => {
+        const element = createElement(tag);
+        if (tag === "img") created.push(element);
+        return element;
+    };
+    let changes = 0;
+    const make = createImageMaker({ remoteImages: "onClick", onChange: () => changes++ });
+    const frame = make({ alt: "chart", url: "https://charts.example/c.png", inTableCell: false, document });
+    const button = only(frame);
+    assert.equal(button.tagName, "BUTTON");
+    assert.equal(button.getAttribute("type"), "button");
+    assert.equal(button.textContent, "chartClickTap to load from charts.example");
+    assert.equal(created.length, 0, "nothing is fetched before the click");
+
+    button.setAttribute("disabled", "");
+    button.dispatch("click");
+    assert.equal(created.length, 0, "a disabled document does not load a held image");
+    button.attributes.delete("disabled");
+
+    button.dispatch("click");
+    assert.equal(created.length, 1);
+    assert.equal(changes, 1);
+    // The same maker remembers the click: the document drawn again loads the image at once.
+    make({ alt: "chart", url: "https://charts.example/c.png", inTableCell: false, document });
+    assert.equal(created.length, 2);
+    // Local images are not held.
+    make({ alt: "d", url: "data:image/png;base64,AAAA", inTableCell: false, document });
+    assert.equal(created.length, 3);
+});
+
+test("under never a remote image is not loaded, and its placeholder says so", () => {
+    const frame = imageFrame("https://charts.example/c.png", { remoteImages: "never" });
+    const box = only(frame);
+    assert.equal(box.tagName, "SPAN");
+    assert.equal(box.getAttribute("aria-label"), "chart, Not loaded from charts.example: remote images are off");
+    assert.equal(box.className, "rt-image-placeholder rt-image-box rt-image-held");
+});
+
+test("find does not search an image placeholder", () => {
+    const document = createStubDocument();
+    const root = renderDocument(parseMarkdown("See ![chart](https://charts.example/c.png) here."), {
+        document,
+        makeImage: createImageMaker({ remoteImages: "never" }),
+    });
+    assert.equal(documentText(root).text, "See  here.\n");
+});
+
+test("one click releases every held copy of the same image", () => {
+    const document = createStubDocument();
+    const created = [];
+    const createElement = document.createElement;
+    document.createElement = (tag) => {
+        const element = createElement(tag);
+        if (tag === "img") created.push(element);
+        return element;
+    };
+    const make = createImageMaker({ remoteImages: "onClick" });
+    const first = make({ alt: "a", url: "https://charts.example/c.png", inTableCell: false, document });
+    const second = make({ alt: "b", url: "https://charts.example/c.png", inTableCell: false, document });
+    const other = make({ alt: "c", url: "https://charts.example/other.png", inTableCell: false, document });
+    only(first).dispatch("click");
+    assert.equal(created.length, 2, "both copies load");
+    assert.equal(only(second).getAttribute("aria-label"), "b", "the second copy shows its loading placeholder");
+    assert.equal(only(other).tagName, "BUTTON", "another image stays held");
+});

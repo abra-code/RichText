@@ -19,7 +19,8 @@
 </head>
 <body>
 <div class="pane">
-    <label>Fixture <select id="fixture"><option value="">(the text below)</option></select></label>
+    <div><label>Fixture <select id="fixture"><option value="">(the text below)</option></select></label>
+    <label>Remote images <select id="remote"><option value="automatic">Automatic</option><option value="onClick">On click</option><option value="never">Never</option></select></label></div>
     <span class="note" id="note">Fixtures load when the RichText repository is served over HTTP, for example python3 -m http.server from its root, then /web/richtext/demo.html. Click the document and press Command-F (Control-F) to find in it.</span>
     <textarea id="source" spellcheck="false"># RichText on the web
 
@@ -42,13 +43,19 @@ A paragraph with **strong**, *emphasis*, ~~strikethrough~~, `inline code` and a 
 let greeting = "Hello"
 ```
 
-![an image](https://example.test/image.png)
+An image beside this page, resolved against its address (remote: http):
+
+![the ActionUI icon](../../Demo/Linux/Images/actionui.png)
+
+A remote image that does not exist ![a remote diagram](https://example.test/diagram.png) and a data: image that always shows ![a red dot](data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxNicgaGVpZ2h0PScxNic+PGNpcmNsZSBjeD0nOCcgY3k9JzgnIHI9JzcnIGZpbGw9J3JlZCcvPjwvc3ZnPg==).
 </textarea>
 </div>
 <div class="pane find" id="find"><div class="document" id="output"></div></div>
 <script type="module">
 import { parseMarkdown } from "./src/markdown/RichTextMarkdownParser.js";
 import { renderDocument } from "./src/rendering/RichTextDOMRenderer.js";
+import { createImageMaker } from "./src/rendering/RichTextImages.js";
+import { resolvingImageURLs } from "./src/model/RichTextDocumentBaseURL.js";
 import { RichTextFindController } from "./src/find/RichTextFindController.js";
 import { RichTextFindHighlighter } from "./src/find/RichTextFindHighlighter.js";
 import { RichTextFindBar, attachFindKeys } from "./src/find/RichTextFindBar.js";
@@ -59,6 +66,14 @@ const fixtures = ["autolinks", "blockquotes", "commonmark-common", "edge-blank",
 const select = document.getElementById("fixture");
 const source = document.getElementById("source");
 const output = document.getElementById("output");
+const remote = document.getElementById("remote");
+// Relative image paths resolve against the fixture file, or against this page for the text typed here.
+let base = location.href;
+// One maker per setting, so an image clicked under On click stays loaded while the text changes.
+let makeImage = null;
+function newImageMaker() {
+    makeImage = createImageMaker({ remoteImages: remote.value, onChange: () => highlighter.documentChanged() });
+}
 // Find: the bar above the document, the keys while the focus is in it, the matches painted in the scrolling pane.
 const findPane = document.getElementById("find");
 const controller = new RichTextFindController();
@@ -73,7 +88,8 @@ for (const name of fixtures) {
     select.append(option);
 }
 function show() {
-    output.replaceChildren(renderDocument(parseMarkdown(source.value), { makeLink: (url) => {
+    if (makeImage === null) newImageMaker();
+    output.replaceChildren(renderDocument(resolvingImageURLs(parseMarkdown(source.value), base), { makeImage, makeLink: (url) => {
         const anchor = document.createElement("a");
         anchor.href = url.href;
         anchor.target = "_blank";
@@ -83,10 +99,15 @@ function show() {
     highlighter.documentChanged();
 }
 select.addEventListener("change", async () => {
-    if (!select.value) return;
+    if (!select.value) {
+        base = location.href;
+        show();
+        return;
+    }
     try {
         const response = await fetch("../../Fixtures/markdown/" + select.value + ".md");
         if (!response.ok) throw new Error(String(response.status));
+        base = response.url;
         source.value = await response.text();
         document.getElementById("note").textContent = "Fixture " + select.value + " loaded.";
         show();
@@ -95,6 +116,10 @@ select.addEventListener("change", async () => {
     }
 });
 source.addEventListener("input", show);
+remote.addEventListener("change", () => {
+    newImageMaker();
+    show();
+});
 const asked = new URLSearchParams(location.search).get("fixture");
 if (asked && fixtures.includes(asked)) {
     select.value = asked;

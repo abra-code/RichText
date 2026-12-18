@@ -39,6 +39,10 @@ export function documentText(root) {
                     text += "\n";
                     continue;
                 }
+                // An image placeholder (RichTextImages.js) is not document text.
+                if (typeof child.getAttribute === "function" && child.getAttribute("data-rt-find-skip") !== null) {
+                    continue;
+                }
                 const block = BLOCK_TAGS.has(tag);
                 if (block) breakLine();
                 walk(child);

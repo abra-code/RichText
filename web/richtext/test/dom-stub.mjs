@@ -51,6 +51,14 @@ class StubElement {
         this.childNodes.push(child);
         return child;
     }
+    removeChild(child) {
+        const index = this.childNodes.indexOf(child);
+        if (index >= 0) {
+            this.childNodes.splice(index, 1);
+            child.parentNode = null;
+        }
+        return child;
+    }
     append(...nodes) {
         for (const node of nodes) this.appendChild(node);
     }

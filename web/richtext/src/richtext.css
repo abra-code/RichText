@@ -171,6 +171,50 @@
     vertical-align: baseline;
 }
 
+/* An image (rendering/RichTextImages.js): its natural size, scaled down only to the column, never up; in a table
+   cell never wider than 320. Until it shows, a 240 by 120 box (narrower in a narrow column) with the label in 12px
+   secondary text, centered, as RichTextImage.swift draws it. Its bottom sits on the baseline, as an attachment
+   does (overflow puts the baseline of an inline-block at its bottom). The alt line is truncated; the line naming
+   the host wraps, up to four lines, where Apple truncates it in the middle (CSS cannot), so the whole host shows. */
+.rt-document .rt-image { display: inline-block; max-width: 100%; overflow: hidden; vertical-align: baseline; }
+.rt-document .rt-image > img { display: block; max-width: 100%; height: auto; }
+/* A fixed cap, not min(100%, 320px): a percentage is ignored when the table sizes its columns, so the column
+   would take the natural width of the image and leave it 320 wide in a wider cell. */
+.rt-document .rt-image-in-cell { max-width: 320px; }
+.rt-document .rt-image-box {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    width: 240px;
+    max-width: 100%;
+    height: 120px;
+    margin: 0;
+    padding: 0 8px;
+    border: 1px solid var(--rt-i-separator);
+    border-radius: 6px;
+    background: var(--rt-i-code-fill);
+    color: var(--rt-i-secondary);
+    font: 12px/16px -apple-system, system-ui, sans-serif;
+    text-align: center;
+}
+.rt-document button.rt-image-box { appearance: none; cursor: pointer; }
+.rt-document button.rt-image-box:disabled { cursor: default; }
+.rt-document button.rt-image-box:focus-visible { outline: 2px solid var(--rt-i-link); outline-offset: -2px; }
+.rt-document .rt-image-line { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rt-document .rt-image-host {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.rt-document .rt-verb-tap { display: none; }
+@media (pointer: coarse) {
+    .rt-document .rt-verb-click { display: none; }
+    .rt-document .rt-verb-tap { display: inline; }
+}
+
 /* Find (find/RichTextFindHighlighter.js): every match on a translucent yellow, the current one on a stronger orange,
    as RichTextHighlightStyle draws them on Apple and Android; translucent, so the text stays readable in dark mode.
    A highlight cannot round its corners. */

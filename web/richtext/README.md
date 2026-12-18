@@ -17,6 +17,10 @@ runs in a browser and in Node, and uses only the JavaScript standard library.
   the URL of the document itself (a file, a folder or a web page), giving the strings Swift gives where the browser allows (the file lists the differences).
   `src/rendering/RichTextImagePlaceholder.js`: what a placeholder says for an image that is loading, failed, or held
   by the remote image setting ("Click to load from charts.example"). Ports of the Swift and Kotlin sources.
+  `src/rendering/RichTextImages.js`: `createImageMaker({ remoteImages })`, a `makeImage` for `renderDocument` that
+  shows images at their natural size, scaled down only to the column (320 in a table cell), holds remote images
+  under "onClick" (a button naming the host) or "never", and shows the placeholders while an image loads or after it
+  fails. Every image is fetched with no referrer.
 - `src/search/RichTextSearch.js`: the find engine (`ranges`, `matches` with snippets, `isValidQuery`): case and
   diacritic folding, whole words, a limit, and regular expressions with the Unicode `\d`, `\w` and `\b` of ICU.
   `src/search/RichTextPlainText.js`: a document as the plain text a reader sees, for indexing. Ports of the Kotlin
@@ -42,4 +46,4 @@ HTTP (for example `python3 -m http.server` from its root) and open `/web/richtex
 `/web/richtext/demo.html?fixture=mixed-flagship`.
 
 Run the tests with `cd web/richtext && node --test`: the parse trees of every Fixtures/markdown/*.md against
-Fixtures/expected/*.json, the rendered structure against Fixtures/expected/*.html, the URL policy, the search engine (the cases of RichTextSearchTest.kt), the find controller and highlighter (the cases of RichTextFindControllerTest.kt), the find bar and keys, and the image base URL and placeholder labels.
+Fixtures/expected/*.json, the rendered structure against Fixtures/expected/*.html, the URL policy, the search engine (the cases of RichTextSearchTest.kt), the find controller and highlighter (the cases of RichTextFindControllerTest.kt), the find bar and keys, the image base URL and placeholder labels, and the image element.
