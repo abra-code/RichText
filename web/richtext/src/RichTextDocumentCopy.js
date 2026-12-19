@@ -8,7 +8,6 @@
 // browser.
 
 import { htmlDocument } from "./serialization/RichTextHTMLSerializer.js";
-import { RichTextInline, RichTextBlock } from "./model/RichTextModel.js";
 
 // The text of a range with every white space removed: a range holds the DOM text, whatever the CSS shows, so the two
 // sides compare alike however the blocks break.
@@ -34,37 +33,12 @@ function isEditable(node) {
     return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
 }
 
-// The blocks with every image `keepImage` refuses turned into its alt text.
-function withImagesKept(blocks, keepImage) {
-    const inlines = (nodes) => nodes.map((n) => {
-        switch (n.kind) {
-            case "Image": return keepImage(n.url) ? n : RichTextInline.Text(n.alt);
-            case "Emphasis": return RichTextInline.Emphasis(inlines(n.children));
-            case "Strong": return RichTextInline.Strong(inlines(n.children));
-            case "Strikethrough": return RichTextInline.Strikethrough(inlines(n.children));
-            case "Link": return RichTextInline.Link(inlines(n.text), n.url);
-            default: return n;
-        }
-    });
-    const block = (b) => {
-        switch (b.kind) {
-            case "Heading": return RichTextBlock.Heading(b.level, inlines(b.inlines));
-            case "Paragraph": return RichTextBlock.Paragraph(inlines(b.inlines));
-            case "BlockQuote": return RichTextBlock.BlockQuote(b.blocks.map(block));
-            case "ListBlock": return RichTextBlock.ListBlock(b.ordered, b.start, b.tight, b.items.map((item) => item.map(block)));
-            case "Table": return RichTextBlock.Table(b.headers.map(inlines), b.alignments, b.rows.map((row) => row.map(inlines)));
-            default: return b;
-        }
-    };
-    return blocks.map(block);
-}
-
 /**
  * Gives `container` the whole-document copy. `options.blocks()` returns the blocks drawn now (image URLs as drawn,
  * resolved against the base). `options.target()` names the drawn document node (default: the `.rt-document` in the
- * container). `options.keepImage(url)` says whether an image goes into the HTML as an image; one it refuses becomes
- * its alt text, so a view that holds remote images does not have them fetched by the paste target (default: all
- * kept). `options.images` resolves loaded image bytes, as for the serializer. Returns a function that removes it.
+ * container). Every image keeps its URL, also one the view holds back: holding is for the reader here, and the copy
+ * stays whole for whoever pastes it. `options.images` resolves loaded image bytes, as for the serializer. Returns a
+ * function that removes it.
  */
 export function attachDocumentCopy(container, options = {}) {
     const target = () => {
@@ -88,8 +62,7 @@ export function attachDocumentCopy(container, options = {}) {
         if (!rangeSelectsWholeNode(range, node)) return;
         const blocks = typeof options.blocks === "function" ? options.blocks() : null;
         if (!Array.isArray(blocks)) return;
-        const kept = typeof options.keepImage === "function" ? withImagesKept(blocks, options.keepImage) : blocks;
-        event.clipboardData.setData("text/html", htmlDocument(kept, options.images));
+        event.clipboardData.setData("text/html", htmlDocument(blocks, options.images));
         event.clipboardData.setData("text/plain", selection.toString());
         event.preventDefault();
     };

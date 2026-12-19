@@ -70,14 +70,12 @@ test("copying part of the document is the browser's own", () => {
     }
 });
 
-test("an image keepImage refuses goes into the HTML as its alt text", () => {
-    const s = setup("x", "x", { blocks: () => blocks, keepImage: (url) => !url.startsWith("https:") });
+test("an image the view may hold back keeps its URL in the copy", () => {
+    const s = setup("x", "x", { blocks: () => blocks });
     try {
         const html = s.copy().data["text/html"];
-        assert.ok(!html.includes("https://x.test/cat.png"), html);
-        assert.ok(html.includes("cat"));
-        assert.ok(html.includes("<img src=\"data:image/png;base64,AA==\""), "a data: image is kept");
-        assert.ok(html.includes("<table"), "the rest is unchanged");
+        assert.ok(html.includes("<img src=\"https://x.test/cat.png\" alt=\"cat\""), html);
+        assert.ok(html.includes("<img src=\"data:image/png;base64,AA==\""));
     } finally {
         s.restore();
     }

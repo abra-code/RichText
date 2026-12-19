@@ -62,7 +62,6 @@ import { RichTextFindHighlighter } from "./src/find/RichTextFindHighlighter.js";
 import { RichTextFindBar, attachFindKeys } from "./src/find/RichTextFindBar.js";
 import { attachSelectAllKey } from "./src/RichTextSelectAll.js";
 import { attachDocumentCopy } from "./src/RichTextDocumentCopy.js";
-import { isRemoteImage } from "./src/RichTextURLPolicy.js";
 import { RichTextClipboard } from "./src/serialization/RichTextClipboard.js";
 
 const fixtures = ["autolinks", "blockquotes", "commonmark-common", "edge-blank", "emphasis", "escapes", "fenced-code", "headings",
@@ -86,9 +85,9 @@ const bar = new RichTextFindBar(controller, { returnFocus: () => findPane.focus(
 findPane.prepend(bar.element);
 attachFindKeys(findPane, controller);
 attachSelectAllKey(findPane, { target: () => output });
-// A copy of the whole document (after Command-A) carries the styled HTML; held remote images go as their alt text.
+// A copy of the whole document (after Command-A) carries the styled HTML.
 let drawnBlocks = [];
-attachDocumentCopy(findPane, { blocks: () => drawnBlocks, keepImage: (url) => remote.value === "automatic" || !isRemoteImage(url) });
+attachDocumentCopy(findPane, { blocks: () => drawnBlocks });
 document.getElementById("copy").addEventListener("click", async () => {
     const note = document.getElementById("note");
     try {
