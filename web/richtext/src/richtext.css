@@ -9,6 +9,12 @@
      --rt-block-spacing  space after a block (9px)              --rt-list-spacing space after a list line (3px)
      --rt-indent         list and quote indent (22px)           --rt-cell-padding table cell padding (5px)
      --rt-h1-size ... --rt-h6-size   heading sizes (em)
+     --rt-h1-line ... --rt-h6-line   heading line heights (a ratio of the heading size)
+     --rt-h1-weight ... --rt-h6-weight   heading weights
+     --rt-line-height    the line height of the text (inherited from the page when not set)
+   The defaults are macOS 27. iOS 27.2 (UIFont.preferredFont with the bold trait, UIFont.lineHeight, measured on the
+   iPhone 18 Pro simulator): body 17, line 20.29 (1.1935); headings 28 / 22 / 20 / 17 / 15 / 15, every line 1.1935 of
+   its size; weights 700 / 700 / 600 / 600 / 600 / 600 (the headline is Semibold already, so H4 is not Heavy).
      --rt-find-match     every find match                       --rt-find-current the current find match
      --rt-syntax-keyword, --rt-syntax-string, --rt-syntax-number, --rt-syntax-comment   code colors
    Inside the document the rules read private copies (--rt-i-*), so the fallbacks can follow dark mode while a
@@ -41,6 +47,9 @@
     align-items: stretch;
     min-width: 0;
     overflow-wrap: anywhere;
+    /* No fallback: with --rt-line-height unset the declaration falls back to unset, and the line height is inherited
+       from the page as before. */
+    line-height: var(--rt-line-height);
 }
 @media (prefers-color-scheme: dark) {
     .rt-document,
@@ -73,15 +82,18 @@
 .rt-document .rt-heading {
     margin-top: calc(var(--rt-i-block-spacing) * 0.6);
     margin-bottom: calc(var(--rt-i-block-spacing) * 0.5);
-    font-weight: 700;
-    line-height: normal;
 }
-.rt-document .rt-h1 { font-size: var(--rt-h1-size, 1.6923em); line-height: 1.1818; }                     /* title1: 22 over a 13 body */
-.rt-document .rt-h2 { font-size: var(--rt-h2-size, 1.3077em); line-height: 1.2941; }                     /* title2: 17 */
-.rt-document .rt-h3 { font-size: var(--rt-h3-size, 1.1538em); line-height: 1.3333; font-weight: 600; }   /* title3: 15 */
-.rt-document .rt-h4 { font-size: var(--rt-h4-size, 1em); line-height: 1.2308; font-weight: 800; }        /* headline: 13 */
-.rt-document .rt-h5 { font-size: var(--rt-h5-size, 0.8462em); line-height: 1.2727; font-weight: 600; }   /* subheadline: 11 */
-.rt-document .rt-h6 { font-size: var(--rt-h6-size, 0.8462em); line-height: 1.2727; font-weight: 600; }
+/* title1: 22 over a 13 body */
+.rt-document .rt-h1 { font-size: var(--rt-h1-size, 1.6923em); line-height: var(--rt-h1-line, 1.1818); font-weight: var(--rt-h1-weight, 700); }
+/* title2: 17 */
+.rt-document .rt-h2 { font-size: var(--rt-h2-size, 1.3077em); line-height: var(--rt-h2-line, 1.2941); font-weight: var(--rt-h2-weight, 700); }
+/* title3: 15 */
+.rt-document .rt-h3 { font-size: var(--rt-h3-size, 1.1538em); line-height: var(--rt-h3-line, 1.3333); font-weight: var(--rt-h3-weight, 600); }
+/* headline: 13 */
+.rt-document .rt-h4 { font-size: var(--rt-h4-size, 1em); line-height: var(--rt-h4-line, 1.2308); font-weight: var(--rt-h4-weight, 800); }
+/* subheadline: 11 */
+.rt-document .rt-h5 { font-size: var(--rt-h5-size, 0.8462em); line-height: var(--rt-h5-line, 1.2727); font-weight: var(--rt-h5-weight, 600); }
+.rt-document .rt-h6 { font-size: var(--rt-h6-size, 0.8462em); line-height: var(--rt-h6-line, 1.2727); font-weight: var(--rt-h6-weight, 600); }
 
 /* A code block: the fill spans the column, 3 above and below the text, which is 10 in from each side and 2 below
    the block above. The padding of 3 replaces 3 of the margins, so the text sits where Apple puts it. Its lines wrap at
