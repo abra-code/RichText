@@ -38,7 +38,9 @@ export function createImageMaker(options = {}) {
     const mode = remoteImagesMode(options.remoteImages);
     const onChange = typeof options.onChange === "function" ? options.onChange : null;
     // The hrefs released by a click, and the views still held, by href: one click releases every copy of an image,
-    // as on Apple the loaded image is then cached and shows in every mode.
+    // as on Apple the loaded image is then cached and shows in every mode. The views are held weakly: a drawn view
+    // stays alive through its frame, and a copy from an earlier drawing goes with its frame, so a document drawn
+    // again and again without a click (streamed Markdown) does not keep every earlier copy.
     const state = { clicked: new Set(), held: new Map() };
     return (image) => new ImageView(image, mode, state, onChange).frame;
 }
@@ -60,13 +62,15 @@ class ImageView {
         if (remote && mode === RichTextRemoteImages.never) {
             this.showPlaceholder(RichTextImageHold.off, false);
         } else if (remote && mode === RichTextRemoteImages.onClick && !state.clicked.has(this.href)) {
-            if (!state.held.has(this.href)) state.held.set(this.href, new Set());
-            state.held.get(this.href).add(this);
+            const live = [...(state.held.get(this.href) ?? [])].filter((ref) => ref.deref() !== undefined);
+            state.held.set(this.href, new Set([...live, new WeakRef(this)]));
             this.showPlaceholder(RichTextImageHold.awaitingClick, false, () => {
                 state.clicked.add(this.href);
-                const views = state.held.get(this.href) ?? new Set();
+                const refs = state.held.get(this.href) ?? new Set();
                 state.held.delete(this.href);
-                for (const view of views) {
+                for (const ref of refs) {
+                    const view = ref.deref();
+                    if (view === undefined) continue;
                     // A copy that a later drawing of the document replaced is not fetched.
                     if (view === this || view.frame.isConnected !== false) view.load();
                 }

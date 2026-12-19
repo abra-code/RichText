@@ -121,6 +121,8 @@ test("three slashes against a web page stay relative, as they never load on Appl
 // The image element: what each image becomes under each remote image setting (RichTextRemoteImagesTests.swift).
 import { createStubDocument } from "./dom-stub.mjs";
 import { createImageMaker, remoteImagesMode } from "../src/rendering/RichTextImages.js";
+import v8 from "node:v8";
+import vm from "node:vm";
 import { renderDocument } from "../src/rendering/RichTextDOMRenderer.js";
 import { documentText } from "../src/find/RichTextFindHighlighter.js";
 
@@ -268,4 +270,30 @@ test("one click releases every held copy of the same image", () => {
     assert.equal(created.length, 2, "both copies load");
     assert.equal(only(second).getAttribute("aria-label"), "b", "the second copy shows its loading placeholder");
     assert.equal(only(other).tagName, "BUTTON", "another image stays held");
+});
+
+test("under onClick a copy from an earlier drawing is let go with its frame", async () => {
+    // A garbage collection on demand: what the maker holds of a dropped drawing is gone after one.
+    v8.setFlagsFromString("--expose-gc");
+    const collect = vm.runInNewContext("gc");
+    const document = createStubDocument();
+    const created = [];
+    const createElement = document.createElement;
+    document.createElement = (tag) => {
+        const element = createElement(tag);
+        if (tag === "img") created.push(element);
+        return element;
+    };
+    const make = createImageMaker({ remoteImages: "onClick" });
+    // A document drawn 20 times without a click, each drawing dropped, then the latest one kept.
+    for (let drawing = 0; drawing < 20; drawing++) {
+        make({ alt: "a", url: "https://charts.example/c.png", inTableCell: false, document });
+    }
+    const kept = make({ alt: "a", url: "https://charts.example/c.png", inTableCell: false, document });
+    await new Promise((resolve) => setImmediate(resolve));
+    collect();
+    await new Promise((resolve) => setImmediate(resolve));
+    only(kept).dispatch("click");
+    // The stub frames are never connected, so a copy that is still held would load too.
+    assert.equal(created.length, 1, "only the kept copy loads");
 });
