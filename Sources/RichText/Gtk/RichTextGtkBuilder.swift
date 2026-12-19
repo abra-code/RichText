@@ -28,19 +28,21 @@ struct RichTextGtkPalette {
     var syntaxNumber: GdkRGBA
     var syntaxComment: GdkRGBA
 
-    /// Adwaita's colors for text in `foreground`: a dark foreground means the light style.
+    /// The colors for text in `foreground`: a dark foreground means the light style.
     init(foreground: GdkRGBA) {
         self.foreground = foreground
         let dark = Double(foreground.red) * 0.299 + Double(foreground.green) * 0.587 + Double(foreground.blue) * 0.114 > 0.5
         secondary = GdkRGBA(red: foreground.red, green: foreground.green, blue: foreground.blue, alpha: foreground.alpha * 0.62)
         codeFill = GdkRGBA(red: foreground.red, green: foreground.green, blue: foreground.blue, alpha: 0.07)
         separator = GdkRGBA(red: foreground.red, green: foreground.green, blue: foreground.blue, alpha: 0.18)
-        // Adwaita's blue, purple, red and green: the darker shades on light, the lighter ones on dark.
+        // The link is Adwaita blue: the darker shade on light, the lighter one on dark.
         link = dark ? Self.rgba(0x78AEED) : Self.rgba(0x1C71D8)
-        syntaxKeyword = dark ? Self.rgba(0xDC8ADD) : Self.rgba(0x813D9C)
-        syntaxString = dark ? Self.rgba(0xF66151) : Self.rgba(0xC01C28)
-        syntaxNumber = dark ? Self.rgba(0x99C1F1) : Self.rgba(0x1A5FB4)
-        syntaxComment = dark ? Self.rgba(0x8FF0A4) : Self.rgba(0x26A269)
+        // The syntax colors are the macOS 27 and iOS 27 system purple, red, blue and green (the same on both), so
+        // code reads the same as on Apple, Android, Windows and the web.
+        syntaxKeyword = dark ? Self.rgba(0xDB34F2) : Self.rgba(0xCB30E0)
+        syntaxString = dark ? Self.rgba(0xFF4245) : Self.rgba(0xFF383C)
+        syntaxNumber = dark ? Self.rgba(0x0091FF) : Self.rgba(0x0088FF)
+        syntaxComment = dark ? Self.rgba(0x30D158) : Self.rgba(0x34C759)
     }
 
     private static func rgba(_ hex: UInt32) -> GdkRGBA {
