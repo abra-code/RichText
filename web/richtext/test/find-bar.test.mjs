@@ -116,9 +116,11 @@ test("a disabled bar takes no typing and its buttons are off", () => {
     bar.field.dispatch("input");
     assert.equal(controller.query, "", "typing in a disabled bar searches nothing");
     assert.equal(byClass("rt-find-options").disabled, true);
+    assert.equal(byClass("rt-find-close").disabled, true, "Close too, as SwiftUI disables every control under a disabled view");
     disabled = false;
     bar.refresh();
     assert.equal(bar.field.disabled, false);
+    assert.equal(byClass("rt-find-close").disabled, false);
 });
 
 test("the find keys act only on their container: Command-F, Command-G, Shift-Command-G, Escape", () => {

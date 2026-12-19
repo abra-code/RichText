@@ -225,7 +225,8 @@ export class RichTextFindBar {
         previous.disabled = disabled || empty;
         next.disabled = disabled || empty;
         menuButton.disabled = disabled;
-        close.disabled = false;
+        // A disabled bar takes no input at all, as SwiftUI disables every control under a disabled view.
+        close.disabled = disabled;
         const options = controller.options;
         for (const [key, item] of items) item.setAttribute("aria-checked", options[key] ? "true" : "false");
         if (!controller.isPresented || disabled) this.#closeMenu();

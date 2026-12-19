@@ -232,6 +232,37 @@ test("the current match is scrolled into view in a root that scrolls, and again 
     highlighter.disconnect();
 });
 
+test("a step up keeps the current match below a header pinned to the top of the scroller", () => {
+    const root = scrollingDocument("fox fox");
+    const controller = new RichTextFindController();
+    new RichTextFindHighlighter(controller, root, { obscuredTop: () => 50 });
+    controller.query = "fox";
+    controller.next();
+    assert.equal(root.scrollTop, 400 + 100 * 4 + 20 - (200 - 24), "down: the bottom edge is not covered, no change");
+    controller.previous();
+    assert.equal(root.scrollTop, 400 + 100 * 0 - (24 + 50), "up: the match stops below the 50 pixel header and the margin");
+});
+
+test("with nothing that scrolls, the window keeps the match below the header; a bad height counts as 0", () => {
+    for (const [height, expected] of [[50, -(24 + 50)], [Number.NaN, -24], [-10, -24]]) {
+        const { root, document } = rendered("fox");
+        installHighlights(document);
+        const base = document.createRange;
+        document.createRange = () => {
+            const range = base();
+            range.getBoundingClientRect = () => ({ top: 0, bottom: 20, width: 30, height: 20 });
+            return range;
+        };
+        const scrolled = [];
+        document.defaultView = { innerHeight: 1000, scrollBy: (x, y) => scrolled.push(y), getComputedStyle: () => ({ overflowY: "visible" }) };
+        const live = new RichTextFindController();
+        const painter = new RichTextFindHighlighter(live, root, { obscuredTop: () => height });
+        live.query = "fox";
+        assert.deepEqual(scrolled, [expected], `obscuredTop ${height}`);
+        painter.disconnect();
+    }
+});
+
 test("without the highlight API, find still counts", () => {
     const { root } = rendered(markdown);
     const controller = new RichTextFindController();

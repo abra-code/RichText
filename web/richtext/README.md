@@ -31,7 +31,8 @@ runs in a browser and in Node, and uses only the JavaScript standard library.
 - `src/find/RichTextFindController.js`: the state behind a find bar over one document (query, options, matches, the
   current match, "3 of 12"), a port of the Kotlin `RichTextFindController.kt`. `src/find/RichTextFindHighlighter.js`
   binds it to a rendered document: it searches the text of the drawn blocks, paints the matches with the CSS Custom
-  Highlight API (no change to the DOM) and scrolls the current match into view.
+  Highlight API (no change to the DOM) and scrolls the current match into view (below a header pinned to the top of the
+  scroller, such as a sticky find bar, when its `obscuredTop` option gives that height).
   `src/find/RichTextFindBar.js`: the find bar (the field, the count, previous and next, an options menu, Close), a
   port of `RichTextFindBar.swift`, and `attachFindKeys`, which gives a container Command-F, Command-G, Shift-Command-G
   and Escape (Control off a Mac) only while the focus is inside it. demo.html shows them.

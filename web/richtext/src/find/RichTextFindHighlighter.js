@@ -116,21 +116,26 @@ function scrollers(node) {
 const SCROLL_MARGIN = 24;
 
 // Moves each scroller as little as it takes to show the rectangle of the range, with a margin, then the window.
-function scrollRangeIntoView(domRange, root) {
+// obscured is the height covered at the top of the innermost scroller (or of the window, when nothing scrolls) by a
+// header pinned there, such as a sticky find bar: a match is kept below it.
+function scrollRangeIntoView(domRange, root, obscured = 0) {
     if (typeof domRange.getBoundingClientRect !== "function") return;
     // A document that is not laid out (display: none) gives an empty rectangle at 0, 0: nothing to show.
     const laidOut = domRange.getBoundingClientRect();
     if (laidOut.width === 0 && laidOut.height === 0) return;
-    for (const scroller of scrollers(root)) {
+    const found = scrollers(root);
+    found.forEach((scroller, index) => {
+        const top = SCROLL_MARGIN + (index === 0 ? obscured : 0);
         const rect = domRange.getBoundingClientRect();
         const box = scroller.getBoundingClientRect();
-        if (rect.top < box.top + SCROLL_MARGIN) scroller.scrollTop -= box.top + SCROLL_MARGIN - rect.top;
+        if (rect.top < box.top + top) scroller.scrollTop -= box.top + top - rect.top;
         else if (rect.bottom > box.bottom - SCROLL_MARGIN) scroller.scrollTop += rect.bottom - (box.bottom - SCROLL_MARGIN);
-    }
+    });
     const view = root.ownerDocument?.defaultView;
     if (!view) return;
     const rect = domRange.getBoundingClientRect();
-    if (rect.top < SCROLL_MARGIN) view.scrollBy(0, rect.top - SCROLL_MARGIN);
+    const top = SCROLL_MARGIN + (found.length === 0 ? obscured : 0);
+    if (rect.top < top) view.scrollBy(0, rect.top - top);
     else if (rect.bottom > view.innerHeight - SCROLL_MARGIN) view.scrollBy(0, rect.bottom - (view.innerHeight - SCROLL_MARGIN));
 }
 
@@ -152,10 +157,16 @@ export class RichTextFindHighlighter {
     #lastCurrent = null;
     #unsubscribe;
     #disconnected = false;
+    #obscuredTop;
 
-    constructor(controller, root) {
+    /**
+     * options: obscuredTop (a function returning the height, in CSS pixels, that a header pinned to the top of the
+     * nearest scroller covers, such as a sticky find bar; the current match is scrolled below it).
+     */
+    constructor(controller, root, options = {}) {
         this.#controller = controller;
         this.#root = root;
+        this.#obscuredTop = typeof options.obscuredTop === "function" ? options.obscuredTop : () => 0;
         this.#unsubscribe = controller.subscribe(() => this.#paint());
         this.documentChanged();
     }
@@ -235,7 +246,10 @@ export class RichTextFindHighlighter {
         // The options are in the key: a change of them can move the current match while its index stays the same. The
         // steps are in it too, so Enter on the only match brings it back into view.
         const key = index === null ? null : `${controller.query}\u0000${JSON.stringify(controller.options)}\u0000${index}\u0000${controller.steps}`;
-        if (currentRange && key !== this.#lastCurrent) scrollRangeIntoView(currentRange, this.#root);
+        if (currentRange && key !== this.#lastCurrent) {
+            const obscured = Number(this.#obscuredTop());
+            scrollRangeIntoView(currentRange, this.#root, Number.isFinite(obscured) && obscured > 0 ? obscured : 0);
+        }
         this.#lastCurrent = key;
     }
 }
