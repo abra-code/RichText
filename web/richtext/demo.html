@@ -22,7 +22,7 @@
     <div><label>Fixture <select id="fixture"><option value="">(the text below)</option></select></label>
     <label>Remote images <select id="remote"><option value="automatic">Automatic</option><option value="onClick">On click</option><option value="never">Never</option></select></label>
     <button id="copy" type="button">Copy as rich text</button></div>
-    <span class="note" id="note">Fixtures load when the RichText repository is served over HTTP, for example python3 -m http.server from its root, then /web/richtext/demo.html. Click the document and press Command-F (Control-F) to find in it, or Command-A (Control-A) to select it. Copy as rich text puts it on the clipboard as HTML and Markdown.</span>
+    <span class="note" id="note">Fixtures load when the RichText repository is served over HTTP, for example python3 -m http.server from its root, then /web/richtext/demo.html. Click the document and press Command-F (Control-F) to find in it, or Command-A (Control-A) to select it; copying all of it carries the styled HTML. Copy as rich text puts it on the clipboard as HTML and Markdown.</span>
     <textarea id="source" spellcheck="false"># RichText on the web
 
 A paragraph with **strong**, *emphasis*, ~~strikethrough~~, `inline code` and a [link](https://swift.org).
@@ -61,6 +61,8 @@ import { RichTextFindController } from "./src/find/RichTextFindController.js";
 import { RichTextFindHighlighter } from "./src/find/RichTextFindHighlighter.js";
 import { RichTextFindBar, attachFindKeys } from "./src/find/RichTextFindBar.js";
 import { attachSelectAllKey } from "./src/RichTextSelectAll.js";
+import { attachDocumentCopy } from "./src/RichTextDocumentCopy.js";
+import { isRemoteImage } from "./src/RichTextURLPolicy.js";
 import { RichTextClipboard } from "./src/serialization/RichTextClipboard.js";
 
 const fixtures = ["autolinks", "blockquotes", "commonmark-common", "edge-blank", "emphasis", "escapes", "fenced-code", "headings",
@@ -84,6 +86,9 @@ const bar = new RichTextFindBar(controller, { returnFocus: () => findPane.focus(
 findPane.prepend(bar.element);
 attachFindKeys(findPane, controller);
 attachSelectAllKey(findPane, { target: () => output });
+// A copy of the whole document (after Command-A) carries the styled HTML; held remote images go as their alt text.
+let drawnBlocks = [];
+attachDocumentCopy(findPane, { blocks: () => drawnBlocks, keepImage: (url) => remote.value === "automatic" || !isRemoteImage(url) });
 document.getElementById("copy").addEventListener("click", async () => {
     const note = document.getElementById("note");
     try {
@@ -102,7 +107,8 @@ for (const name of fixtures) {
 }
 function show() {
     if (makeImage === null) newImageMaker();
-    output.replaceChildren(renderDocument(resolvingImageURLs(parseMarkdown(source.value), base), { makeImage, makeLink: (url) => {
+    drawnBlocks = resolvingImageURLs(parseMarkdown(source.value), base);
+    output.replaceChildren(renderDocument(drawnBlocks, { makeImage, makeLink: (url) => {
         const anchor = document.createElement("a");
         anchor.href = url.href;
         anchor.target = "_blank";
