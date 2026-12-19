@@ -86,7 +86,8 @@ let package = Package(
     ],
     dependencies: [
         // The image loader and cache; 0.2.0 is its first version with the Linux port.
-        .package(url: "https://github.com/abra-code/AsyncImageCache", from: "0.2.1"),
+        // 0.2.8 is the latest tag, the version ActionUI pins.
+        .package(url: "https://github.com/abra-code/AsyncImageCache", from: "0.2.8"),
     ],
     targets: [
         // GTK 4's C API (GtkTextView, GtkTextBuffer, Pango), for the renderer.
@@ -142,7 +143,8 @@ let package = Package(
     ],
     dependencies: [
         // AsyncImageCache lives in its own repo, consumed as a versioned release.
-        .package(url: "https://github.com/abra-code/AsyncImageCache", from: "0.2.1"),
+        // 0.2.8 is the latest tag, the version ActionUI pins.
+        .package(url: "https://github.com/abra-code/AsyncImageCache", from: "0.2.8"),
     ],
     targets: [
         .target(
