@@ -114,6 +114,7 @@ struct RichTextRepresentableTK2: NSViewRepresentable {
     let highlights: RichTextHighlights?
     let remoteImages: RichTextRemoteImages
     let openLink: (@MainActor (URL) -> Void)?
+    let revealsCurrentMatch: Bool
     let onCurrentMatchFrame: @MainActor (CGRect?) -> Void
 
     func makeCoordinator() -> TextKit2Coordinator {
@@ -143,6 +144,7 @@ struct RichTextRepresentableTK2: NSViewRepresentable {
     }
 
     func updateNSView(_ textView: NSTextView, context: Context) {
+        context.coordinator.matchFrames.reveal = revealsCurrentMatch ? RichTextMatchReveal.action(for: textView) : nil
         if RichTextAppKit.currentContent(of: textView)?.isEqual(to: attributed) == false {
             (textView as? RichTextDiagnosableTextView)?.diag
                 .note(textView, "contentChange", "len=\(RichTextAppKit.currentContent(of: textView)?.length ?? -1) -> \(attributed.length)")
@@ -337,6 +339,7 @@ struct RichTextRepresentableTK2: UIViewRepresentable {
     let highlights: RichTextHighlights?
     let remoteImages: RichTextRemoteImages
     let openLink: (@MainActor (URL) -> Void)?
+    let revealsCurrentMatch: Bool
     let onCurrentMatchFrame: @MainActor (CGRect?) -> Void
 
     func makeCoordinator() -> TextKit2Coordinator {
@@ -364,6 +367,7 @@ struct RichTextRepresentableTK2: UIViewRepresentable {
     }
 
     func updateUIView(_ textView: UITextView, context: Context) {
+        context.coordinator.matchFrames.reveal = revealsCurrentMatch ? RichTextMatchReveal.action(for: textView) : nil
         if RichTextUIKit.currentContent(of: textView)?.isEqual(to: attributed) == false {
             RichTextUIKit.setContent(attributed, on: textView)
             textView.invalidateIntrinsicContentSize()

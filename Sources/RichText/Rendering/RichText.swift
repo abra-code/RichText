@@ -42,6 +42,7 @@ public struct RichText: View {
     private var widthBehavior: RichTextWidthBehavior = .fill
     private var highlights: RichTextHighlights?
     private var remoteImages: RichTextRemoteImages = .automatic
+    private var revealsCurrentMatch = false
     // What a click or tap on a link does (openLink); nil opens it through SwiftUI's openURL.
     private var openLinkAction: (@MainActor (URL) -> Void)?
     @Environment(\.openURL) private var openURL
@@ -99,6 +100,16 @@ public struct RichText: View {
         return copy
     }
 
+    /// Returns a copy that scrolls a new current match into view (see `findHighlights`) in the nearest
+    /// enclosing scroller: a SwiftUI ScrollView, or any NSScrollView or UIScrollView the view sits in. The
+    /// scroll happens once per match, when it becomes current, so a reader can scroll away from it. Off by
+    /// default; a host that aligns the match itself reads `RichTextCurrentMatchAnchorKey` instead.
+    public func scrollsToCurrentMatch(_ enabled: Bool = true) -> RichText {
+        var copy = self
+        copy.revealsCurrentMatch = enabled
+        return copy
+    }
+
     /// Returns a copy that calls `action` when the user clicks (taps) a link, in place of opening it. Without
     /// it a link opens through SwiftUI's `openURL` action, so a host can decide what opens with
     /// `.environment(\.openURL, ...)` too. In a disabled view (`.disabled(true)`) links do nothing, and look
@@ -146,11 +157,13 @@ public struct RichText: View {
         case .textKit1:
             RichTextRepresentableTK1(attributed: attributed, widthBehavior: widthBehavior, highlights: highlights,
                                      remoteImages: remoteImages, openLink: linkAction,
+                                     revealsCurrentMatch: revealsCurrentMatch,
                                      onCurrentMatchFrame: reportCurrentMatchFrame)
         case .textKit2:
             RichTextRepresentableTK2(attributed: attributed, metrics: metrics, widthBehavior: widthBehavior,
                                      highlights: highlights, remoteImages: remoteImages,
-                                     openLink: linkAction, onCurrentMatchFrame: reportCurrentMatchFrame)
+                                     openLink: linkAction, revealsCurrentMatch: revealsCurrentMatch,
+                                     onCurrentMatchFrame: reportCurrentMatchFrame)
         }
     }
 
@@ -379,6 +392,7 @@ private struct RichTextRepresentableTK1:NSViewRepresentable {
     let highlights: RichTextHighlights?
     let remoteImages: RichTextRemoteImages
     let openLink: (@MainActor (URL) -> Void)?
+    let revealsCurrentMatch: Bool
     let onCurrentMatchFrame: @MainActor (CGRect?) -> Void
 
     func makeCoordinator() -> TextKitStack {
@@ -438,6 +452,7 @@ private struct RichTextRepresentableTK1:NSViewRepresentable {
     // sizeThatFits so a resize re-measures.
     private func scheduleMatchFrame(_ textView: NSTextView, _ stack: TextKitStack) {
         let range = highlights?.currentRange
+        stack.matchFrames.reveal = revealsCurrentMatch ? RichTextMatchReveal.action(for: textView) : nil
         stack.matchFrames.schedule({ [weak textView, weak stack] in
             guard let textView, let stack else {
                 return (nil, 0, 0, 0, { nil })
@@ -500,6 +515,7 @@ private struct RichTextRepresentableTK1:UIViewRepresentable {
     let highlights: RichTextHighlights?
     let remoteImages: RichTextRemoteImages
     let openLink: (@MainActor (URL) -> Void)?
+    let revealsCurrentMatch: Bool
     let onCurrentMatchFrame: @MainActor (CGRect?) -> Void
 
     func makeCoordinator() -> TextKitStack {
@@ -550,6 +566,7 @@ private struct RichTextRepresentableTK1:UIViewRepresentable {
     // See the AppKit twin.
     private func scheduleMatchFrame(_ textView: UITextView, _ stack: TextKitStack) {
         let range = highlights?.currentRange
+        stack.matchFrames.reveal = revealsCurrentMatch ? RichTextMatchReveal.action(for: textView) : nil
         stack.matchFrames.schedule({ [weak textView, weak stack] in
             guard let textView, let stack else {
                 return (nil, 0, 0, 0, { nil })

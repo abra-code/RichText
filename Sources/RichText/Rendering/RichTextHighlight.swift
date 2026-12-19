@@ -152,6 +152,11 @@ final class RichTextMatchFrameReporter {
 
     private var lastKey: Key?
     private var pending = false
+    /// The current match last measured with a frame, whether or not `reveal` was set; nil after a pass with
+    /// no current match, so the same match becoming current again is revealed again.
+    private var revealedRange: NSRange?
+    /// Scrolls a frame into view (RichText.scrollsToCurrentMatch); called once per match, after the report.
+    var reveal: (@MainActor (CGRect) -> Void)?
 
     /// Ask for a (re)measurement; coalesces bursts into one deferred pass.
     func schedule(_ measure: @escaping @MainActor () -> (range: NSRange?, width: CGFloat, length: Int, content: Int, frame: () -> CGRect?),
@@ -183,6 +188,7 @@ final class RichTextMatchFrameReporter {
             // that has no width yet cannot be measured meaningfully; leave the key unset so the sizing
             // pass that gives it a width triggers the measurement.
             guard measured.range != nil else {
+                self.revealedRange = nil
                 report(nil)
                 return
             }
@@ -190,7 +196,114 @@ final class RichTextMatchFrameReporter {
                 self.lastKey = nil
                 return
             }
-            report(measured.frame())
+            let frame = measured.frame()
+            report(frame)
+            // Only a match that just became current is revealed: a resize or a new layout of the same match
+            // leaves the scroll position to the reader. Tracked apart from lastKey, which a width-0 pass clears
+            // and a frameless pass (the match past the text so far) sets.
+            if let frame, measured.range != self.revealedRange {
+                self.revealedRange = measured.range
+                self.reveal?(frame)
+            }
+        }
+    }
+}
+
+/// Scrolls the current match into view in the nearest enclosing native scroller, for
+/// `RichText.scrollsToCurrentMatch`. A SwiftUI ScrollView is one on both platforms.
+@MainActor
+enum RichTextMatchReveal {
+    #if canImport(AppKit)
+    typealias PlatformView = NSView
+    #elseif canImport(UIKit)
+    typealias PlatformView = UIView
+    #endif
+
+    /// The room kept above and below a revealed match, so it does not sit against the scroller edge.
+    static let margin: CGFloat = 24
+    /// How long a reveal waits for the text view to be laid out at its full height: the match frame is
+    /// measured before SwiftUI gives the view its frame, so the first reveal of a new document comes early.
+    private static let attempts = 30
+    private static let attemptInterval: UInt64 = 16_000_000
+    /// The latest reveal of each view: a newer match cancels a reveal still waiting for layout. Generations are
+    /// never reused, so a waiting reveal cannot pass for a later one after an entry is removed.
+    private static var generations: [ObjectIdentifier: Int] = [:]
+    private static var lastGeneration = 0
+
+    #if canImport(AppKit)
+    static func action(for textView: NSTextView) -> @MainActor (CGRect) -> Void {
+        { [weak textView] rect in
+            guard let textView else {
+                return
+            }
+            // scrollToVisible asks each enclosing clip view in turn; it does nothing outside a scroller.
+            reveal(rect, in: textView) { view in
+                _ = view.scrollToVisible(rect.insetBy(dx: 0, dy: -margin))
+            }
+        }
+    }
+    #elseif canImport(UIKit)
+    static func action(for textView: UITextView) -> @MainActor (CGRect) -> Void {
+        { [weak textView] rect in
+            guard let textView else {
+                return
+            }
+            reveal(rect, in: textView) { view in
+                // The text view is itself a UIScrollView with scrolling off: start above it.
+                var ancestor = view.superview
+                while let current = ancestor {
+                    if let scroller = current as? UIScrollView, scroller.isScrollEnabled {
+                        let target = view.convert(rect.insetBy(dx: 0, dy: -margin), to: scroller)
+                        // The offset is set at once inside a view animation: with scrollRectToVisible(animated:
+                        // true) a SwiftUI ScrollView in a test window (iOS 27.2) stayed at the top.
+                        if UIAccessibility.isReduceMotionEnabled {
+                            scroller.scrollRectToVisible(target, animated: false)
+                        } else {
+                            UIView.animate(withDuration: 0.3) {
+                                scroller.scrollRectToVisible(target, animated: false)
+                            }
+                        }
+                        return
+                    }
+                    ancestor = current.superview
+                }
+            }
+        }
+    }
+    #endif
+
+    private static func reveal(_ rect: CGRect, in view: PlatformView, scroll: @escaping @MainActor (PlatformView) -> Void) {
+        let key = ObjectIdentifier(view)
+        lastGeneration += 1
+        let generation = lastGeneration
+        generations[key] = generation
+        attempt(rect, in: view, key: key, generation: generation, left: attempts, scroll: scroll)
+    }
+
+    private static func attempt(_ rect: CGRect, in view: PlatformView, key: ObjectIdentifier, generation: Int, left: Int,
+                                scroll: @escaping @MainActor (PlatformView) -> Void) {
+        guard generations[key] == generation else {
+            return
+        }
+        if view.window != nil, view.bounds.height >= rect.maxY {
+            generations[key] = nil
+            scroll(view)
+            return
+        }
+        guard left > 0 else {
+            generations[key] = nil
+            return
+        }
+        Task { @MainActor [weak view] in
+            try? await Task.sleep(nanoseconds: attemptInterval)
+            guard let view else {
+                // A new view at the same address may own the entry by now.
+                if generations[key] == generation {
+                    generations[key] = nil
+                }
+                return
+            }
+            attempt(rect, in: view, key: key, generation: generation, left: left - 1, scroll: scroll)
         }
     }
 }
