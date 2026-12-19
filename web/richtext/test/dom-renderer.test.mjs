@@ -163,6 +163,11 @@ test("blocks take their semantic tags and classes", () => {
     ]);
     assert.equal(root.children[3].getAttribute("start"), "3");
     assert.equal(root.children[4].getAttribute("start"), null);
+    // The markers are text for the stylesheet to draw, as Apple draws them; a list keeps its role without a list style.
+    assert.deepEqual(root.children[3].children.map((li) => li.getAttribute("data-rt-marker")), ["3.", "4."]);
+    assert.deepEqual(root.children[4].children.map((li) => li.getAttribute("data-rt-marker")), ["\u2022"]);
+    assert.equal(root.children[3].getAttribute("role"), "list");
+    assert.equal(root.children[4].getAttribute("role"), "list");
     const code = root.children[6].children[0];
     assert.equal(code.className, "language-js");
     assert.equal(code.textContent, "x < 1", "code is text, never markup");

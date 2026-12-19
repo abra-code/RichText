@@ -129,11 +129,16 @@ class Renderer {
         }
         case "ListBlock": {
             const node = this.element(block.ordered ? "ol" : "ul", "rt-list");
-            if (block.ordered && Number.isInteger(block.start) && block.start !== 1) {
-                node.setAttribute("start", String(block.start));
+            const start = Number.isInteger(block.start) ? block.start : 1;
+            if (block.ordered && start !== 1) {
+                node.setAttribute("start", String(start));
             }
-            for (const item of block.items ?? []) {
+            // The markers are drawn from data-rt-marker (richtext.css), as Apple draws them: text, left-aligned at the
+            // start of the line. A list without its list style is no list to WebKit and VoiceOver unless it says so.
+            node.setAttribute("role", "list");
+            for (const [index, item] of (block.items ?? []).entries()) {
                 const li = this.element("li", "rt-list-item");
+                li.setAttribute("data-rt-marker", block.ordered ? `${start + index}.` : "\u2022");
                 this.blocks(item, li);
                 node.appendChild(li);
             }

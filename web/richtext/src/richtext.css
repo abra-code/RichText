@@ -47,7 +47,7 @@
     .rt-find-bar {
         --rt-i-secondary: var(--rt-secondary, rgba(255, 255, 255, 0.55));
         --rt-i-link: var(--rt-link, #419cff);
-        --rt-i-separator: var(--rt-separator, rgba(255, 255, 255, 0.1));
+        --rt-i-separator: var(--rt-separator, rgba(255, 255, 255, 0.12));   /* macOS 27 dark separatorColor */
         --rt-i-code-fill: var(--rt-code-fill, rgba(255, 255, 255, 0.1));
         --rt-i-syntax-keyword: var(--rt-syntax-keyword, rgb(219, 52, 242));
         --rt-i-syntax-string: var(--rt-syntax-string, rgb(255, 66, 69));
@@ -65,19 +65,23 @@
 .rt-document.rt-document > :first-child { margin-top: 0; }
 .rt-document.rt-document > :last-child { margin-bottom: 0; }
 
-/* Headings: bold, the title text styles, 0.6 of the block spacing before and 0.5 after. */
+/* Headings: the title text styles with the bold trait added, 0.6 of the block spacing before and 0.5 after. The trait
+   gives each style its own weight, and each style has its own line height (the leading of the text style), measured
+   on macOS 27.3 (NSFont.preferredFont plus withSymbolicTraits(.bold), NSLayoutManager.defaultLineHeight):
+   title1 22 Bold, line 26; title2 17 Bold, 22; title3 15 Semibold, 20; headline 13 Heavy (it is bold already), 16;
+   subheadline 11 Semibold, 14. Each line height is a ratio of its own size, so a page that sets the size keeps it. */
 .rt-document .rt-heading {
     margin-top: calc(var(--rt-i-block-spacing) * 0.6);
     margin-bottom: calc(var(--rt-i-block-spacing) * 0.5);
     font-weight: 700;
     line-height: normal;
 }
-.rt-document .rt-h1 { font-size: var(--rt-h1-size, 1.6923em); }    /* title1: 22 over a 13 body */
-.rt-document .rt-h2 { font-size: var(--rt-h2-size, 1.3077em); }    /* title2: 17 */
-.rt-document .rt-h3 { font-size: var(--rt-h3-size, 1.1538em); }    /* title3: 15 */
-.rt-document .rt-h4 { font-size: var(--rt-h4-size, 1em); }         /* headline: 13 bold */
-.rt-document .rt-h5 { font-size: var(--rt-h5-size, 0.8462em); }    /* subheadline: 11 */
-.rt-document .rt-h6 { font-size: var(--rt-h6-size, 0.8462em); }
+.rt-document .rt-h1 { font-size: var(--rt-h1-size, 1.6923em); line-height: 1.1818; }                     /* title1: 22 over a 13 body */
+.rt-document .rt-h2 { font-size: var(--rt-h2-size, 1.3077em); line-height: 1.2941; }                     /* title2: 17 */
+.rt-document .rt-h3 { font-size: var(--rt-h3-size, 1.1538em); line-height: 1.3333; font-weight: 600; }   /* title3: 15 */
+.rt-document .rt-h4 { font-size: var(--rt-h4-size, 1em); line-height: 1.2308; font-weight: 800; }        /* headline: 13 */
+.rt-document .rt-h5 { font-size: var(--rt-h5-size, 0.8462em); line-height: 1.2727; font-weight: 600; }   /* subheadline: 11 */
+.rt-document .rt-h6 { font-size: var(--rt-h6-size, 0.8462em); line-height: 1.2727; font-weight: 600; }
 
 /* A code block: the fill spans the column, 3 above and below the text, which is 10 in from each side and 2 below
    the block above. The padding of 3 replaces 3 of the margins, so the text sits where Apple puts it. Its lines wrap at
@@ -132,9 +136,24 @@
     margin-bottom: 0;
     padding-inline-start: var(--rt-i-indent);
 }
-/* A bullet at every level, as Apple draws it (a browser draws a nested one as a circle). */
-.rt-document ul.rt-list { list-style-type: disc; }
-.rt-document .rt-list-item::marker { color: var(--rt-i-secondary); }
+/* The marker is text, as Apple draws it: a bullet at every level or the number and a period, in the body font and the
+   secondary color, left-aligned at the start of the line (a tab takes the text to the indent). A browser marker is
+   larger and puts a number right against the text. The marker floats in the indent, so a marker wider than the
+   indent ("100.", or "10." in a large font) moves the first line over instead of drawing on it (Apple moves the
+   text to the next line). */
+.rt-document .rt-list { list-style: none; }
+.rt-document .rt-list-item::before {
+    content: attr(data-rt-marker);
+    float: inline-start;
+    box-sizing: border-box;
+    min-width: var(--rt-i-indent);
+    margin-inline-start: calc(-1 * var(--rt-i-indent));
+    padding-inline-end: 2px;
+    color: var(--rt-i-secondary);
+    font: inherit;
+    text-align: start;
+    white-space: nowrap;
+}
 .rt-document .rt-list-item > .rt-paragraph:first-child { margin-bottom: var(--rt-i-list-spacing); }
 .rt-document .rt-list-item > .rt-list { margin-bottom: 0; }
 .rt-document .rt-list-item:empty { min-height: 1lh; margin-bottom: var(--rt-i-list-spacing); }
@@ -148,11 +167,22 @@
     background: var(--rt-i-separator);
 }
 
-/* A table: a 1 grid in the separator color, the header row bold on the code fill, cells sized to their content. */
+/* A table: a 1 grid in the separator color, the header row bold on the code fill. As macOS draws it (TextKit 1, a native
+   NSTextTable with the automatic layout, measured on macOS 27.3): the full width of the column in equal columns, a
+   long cell wrapping in its own, and the next block right below the table. A page that wants columns sized to their
+   content, as iOS and TextKit 2 draw a table, sets width: auto and table-layout: auto on .rt-table, and max-width:
+   320px on .rt-image-in-cell (below). */
 .rt-document .rt-table {
-    align-self: flex-start;
+    align-self: stretch;
+    /* stretch, not 100% where the browser has it: a table 100% wide counts as wide as it can be when its document
+       sizes to its content, so a hugging document with a table took the whole width offered. */
+    width: 100%;
+    width: -webkit-fill-available;
+    width: stretch;
     max-width: 100%;
+    table-layout: fixed;
     border-collapse: collapse;
+    margin-bottom: 0;
 }
 .rt-document .rt-table :is(th, td) {
     padding: var(--rt-i-cell-padding);
@@ -160,13 +190,16 @@
     text-align: start;
     vertical-align: top;
 }
-.rt-document .rt-table th { background: var(--rt-i-code-fill); font-weight: 700; }
+.rt-document .rt-table th { background: var(--rt-i-code-fill); font-weight: 600; }   /* body with the bold trait: Semibold */
 .rt-document .rt-table .rt-align-left { text-align: left; }
 .rt-document .rt-table .rt-align-center { text-align: center; }
 .rt-document .rt-table .rt-align-right { text-align: right; }
 
 .rt-document .rt-link { color: var(--rt-i-link); text-decoration: underline; }
-.rt-document strong { font-weight: 700; }
+/* Bold is the bold trait on the font around it: Semibold in body text (macOS 27.3: .SFNS-Semibold), and no change in a
+   heading, which is drawn with the trait already. */
+.rt-document strong { font-weight: 600; }
+.rt-document .rt-heading strong { font-weight: inherit; }
 .rt-document del { text-decoration: line-through; }
 
 /* An image that is not shown: its alt text in the secondary color, in a rounded frame. */
@@ -194,9 +227,10 @@
    the host wraps, up to four lines, where Apple truncates it in the middle (CSS cannot), so the whole host shows. */
 .rt-document .rt-image { display: inline-block; max-width: 100%; overflow: hidden; vertical-align: baseline; }
 .rt-document .rt-image > img { display: block; max-width: 100%; height: auto; }
-/* A fixed cap, not min(100%, 320px): a percentage is ignored when the table sizes its columns, so the column
-   would take the natural width of the image and leave it 320 wide in a wider cell. */
-.rt-document .rt-image-in-cell { max-width: 320px; }
+/* A fixed cap: a percentage is ignored when a content-sized table sizes its columns, so the column would take the
+   natural width of the image and leave it 320 wide in a wider cell. The percentage still counts in the equal columns
+   of the full-width table, where the cell width is set first: without it the 240 wide box drew across the next cells. */
+.rt-document .rt-image-in-cell { max-width: min(100%, 320px); }
 .rt-document .rt-image-box {
     box-sizing: border-box;
     display: flex;
