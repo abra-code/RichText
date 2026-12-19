@@ -48,7 +48,7 @@ public struct RichTextFindBar: View {
             } label: {
                 Image(systemName: "chevron.up")
             }
-            .keyboardShortcut("g", modifiers: [.command, .shift])
+            .keyboardShortcut(findKey("g", modifiers: [.command, .shift]))
             .disabled(controller.ranges.isEmpty)
             .accessibilityLabel("Previous match")
             Button {
@@ -56,7 +56,7 @@ public struct RichTextFindBar: View {
             } label: {
                 Image(systemName: "chevron.down")
             }
-            .keyboardShortcut("g", modifiers: .command)
+            .keyboardShortcut(findKey("g", modifiers: .command))
             .disabled(controller.ranges.isEmpty)
             .accessibilityLabel("Next match")
             Menu {
@@ -75,7 +75,7 @@ public struct RichTextFindBar: View {
             } label: {
                 Image(systemName: "xmark.circle.fill")
             }
-            .keyboardShortcut(.escape, modifiers: [])
+            .keyboardShortcut(findKey(.escape, modifiers: []))
             .accessibilityLabel("Close find")
         }
         .buttonStyle(.borderless)
@@ -91,6 +91,17 @@ public struct RichTextFindBar: View {
         .onChange(of: controller.focusRequests) { _ in
             focusIfRequested()
         }
+        .onChange(of: fieldFocused) { focused in
+            controller.barHasFocus = focused
+        }
+        .onDisappear {
+            controller.barHasFocus = false
+        }
+    }
+
+    // A find key acts only while the focus is in the document or the bar; nil leaves the button clickable.
+    private func findKey(_ key: KeyEquivalent, modifiers: EventModifiers) -> KeyboardShortcut? {
+        controller.findKeysActive ? KeyboardShortcut(key, modifiers: modifiers) : nil
     }
 
     private func focusIfRequested() {
@@ -113,7 +124,12 @@ public extension RichText {
     /// When the rendered text changes, the previous ranges may paint for one frame until the controller
     /// re-binds (out-of-range ones are clipped, never fatal).
     func find(_ controller: RichTextFindController) -> some View {
-        RichTextFindBinding(controller: controller, text: renderedText, content: findHighlights(controller.highlights))
+        let content = findHighlights(controller.highlights).reportingFocus { [weak controller] focused in
+            if controller?.documentHasFocus != focused {
+                controller?.documentHasFocus = focused
+            }
+        }
+        return RichTextFindBinding(controller: controller, text: renderedText, content: content)
     }
 }
 
@@ -137,7 +153,8 @@ private struct RichTextFindBinding<Content: View>: View {
 
 public extension View {
     /// Show `RichTextFindBar` on this container while `controller.isPresented`, inset at `edge`, and
-    /// install Cmd-F to present it. Pair with `RichText.find(_:)` on the document inside.
+    /// install Cmd-F to present it while the focus is in the document (`RichText.find(_:)` on the document
+    /// inside reports it) or in the bar.
     func richTextFindBar(_ controller: RichTextFindController, edge: VerticalEdge = .top,
                          placeholder: String = "Find") -> some View {
         modifier(RichTextFindBarModifier(controller: controller, edge: edge, placeholder: placeholder))
@@ -159,10 +176,12 @@ private struct RichTextFindBarModifier: ViewModifier {
             .background {
                 // An invisible button carries the shortcut; a Button is the one SwiftUI element whose
                 // keyboardShortcut works on every platform without a menu.
+                // Installed only while the focus is in the document or the bar, so Cmd-F elsewhere in the
+                // window stays with whatever has the focus there.
                 Button("Find") {
                     controller.present()
                 }
-                .keyboardShortcut("f", modifiers: .command)
+                .keyboardShortcut(controller.findKeysActive ? KeyboardShortcut("f", modifiers: .command) : nil)
                 .hidden()
             }
     }

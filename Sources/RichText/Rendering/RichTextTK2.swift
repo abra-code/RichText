@@ -115,6 +115,7 @@ struct RichTextRepresentableTK2: NSViewRepresentable {
     let remoteImages: RichTextRemoteImages
     let openLink: (@MainActor (URL) -> Void)?
     let revealsCurrentMatch: Bool
+    let onFocusChange: (@MainActor (Bool) -> Void)?
     let onCurrentMatchFrame: @MainActor (CGRect?) -> Void
 
     func makeCoordinator() -> TextKit2Coordinator {
@@ -144,6 +145,7 @@ struct RichTextRepresentableTK2: NSViewRepresentable {
     }
 
     func updateNSView(_ textView: NSTextView, context: Context) {
+        (textView as? RichTextFocusReporting)?.focusChanged = onFocusChange
         context.coordinator.matchFrames.reveal = revealsCurrentMatch ? RichTextMatchReveal.action(for: textView) : nil
         if RichTextAppKit.currentContent(of: textView)?.isEqual(to: attributed) == false {
             (textView as? RichTextDiagnosableTextView)?.diag
@@ -230,8 +232,34 @@ struct RichTextRepresentableTK2: NSViewRepresentable {
 // shows on hover. Clearing the delay on each recognizer as it is attached restores selection. (TextKit 1
 // is unaffected: its mouseDown enters a modal event-tracking loop that pulls events directly.)
 final class SelectableTextView: NSTextView, RichTextDiagnosableTextView, RichTextHostSnapping,
-                                RichTextHeldImageClicking {
+                                RichTextHeldImageClicking, RichTextFocusReporting {
     let diag = RichTextViewDiagnostics()
+    var focusChanged: (@MainActor (Bool) -> Void)?
+
+    override func becomeFirstResponder() -> Bool {
+        let became = super.becomeFirstResponder()
+        if became {
+            reportFocus(true)
+        }
+        return became
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let resigned = super.resignFirstResponder()
+        if resigned {
+            reportFocus(false)
+        }
+        return resigned
+    }
+
+    // AppKit does not resign a first responder that leaves the window (the window takes the focus), so a
+    // focused document removed from the view tree would leave the find keys on window-wide.
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        if newWindow == nil, window?.firstResponder === self {
+            reportFocus(false)
+        }
+        super.viewWillMove(toWindow: newWindow)
+    }
     var snapsToHostBounds = false   // set true only under SwiftUI hosting (the factory also serves AppKit hosts)
     var onHeldImageClick: ((RichTextImageAttachment) -> Void)?
 
@@ -340,6 +368,7 @@ struct RichTextRepresentableTK2: UIViewRepresentable {
     let remoteImages: RichTextRemoteImages
     let openLink: (@MainActor (URL) -> Void)?
     let revealsCurrentMatch: Bool
+    let onFocusChange: (@MainActor (Bool) -> Void)?
     let onCurrentMatchFrame: @MainActor (CGRect?) -> Void
 
     func makeCoordinator() -> TextKit2Coordinator {
@@ -367,6 +396,7 @@ struct RichTextRepresentableTK2: UIViewRepresentable {
     }
 
     func updateUIView(_ textView: UITextView, context: Context) {
+        (textView as? RichTextFocusReporting)?.focusChanged = onFocusChange
         context.coordinator.matchFrames.reveal = revealsCurrentMatch ? RichTextMatchReveal.action(for: textView) : nil
         if RichTextUIKit.currentContent(of: textView)?.isEqual(to: attributed) == false {
             RichTextUIKit.setContent(attributed, on: textView)

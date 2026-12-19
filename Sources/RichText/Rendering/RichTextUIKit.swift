@@ -73,10 +73,49 @@ public enum RichTextUIKit {
     }
 }
 
+/// The TextKit 1 text view on iOS: a plain UITextView that says when it gains and loses the focus.
+final class RichTextFocusTextView: UITextView, RichTextFocusReporting {
+    var focusChanged: (@MainActor (Bool) -> Void)?
+
+    override func becomeFirstResponder() -> Bool {
+        let became = super.becomeFirstResponder()
+        if became {
+            reportFocus(true)
+        }
+        return became
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let resigned = super.resignFirstResponder()
+        if resigned {
+            reportFocus(false)
+        }
+        return resigned
+    }
+}
+
 /// The factory's text view: its images follow its width, as the macOS views' setFrameSize does, so a plain
 /// UIKit host gets them no wider than the view (a caller-provided view, configureTextKit2, does not; it shows
 /// images at their natural size until something gives them a column).
-final class RichTextColumnTextView: UITextView {
+final class RichTextColumnTextView: UITextView, RichTextFocusReporting {
+    var focusChanged: (@MainActor (Bool) -> Void)?
+
+    override func becomeFirstResponder() -> Bool {
+        let became = super.becomeFirstResponder()
+        if became {
+            reportFocus(true)
+        }
+        return became
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let resigned = super.resignFirstResponder()
+        if resigned {
+            reportFocus(false)
+        }
+        return resigned
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
         let column = bounds.width - textContainerInset.left - textContainerInset.right - 2 * textContainer.lineFragmentPadding

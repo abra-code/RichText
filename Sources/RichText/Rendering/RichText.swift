@@ -43,6 +43,8 @@ public struct RichText: View {
     private var highlights: RichTextHighlights?
     private var remoteImages: RichTextRemoteImages = .automatic
     private var revealsCurrentMatch = false
+    // Told when the keyboard focus enters or leaves the text view (RichText.find(_:) sets it).
+    private var focusChanged: (@MainActor (Bool) -> Void)?
     // What a click or tap on a link does (openLink); nil opens it through SwiftUI's openURL.
     private var openLinkAction: (@MainActor (URL) -> Void)?
     @Environment(\.openURL) private var openURL
@@ -110,6 +112,14 @@ public struct RichText: View {
         return copy
     }
 
+    /// Returns a copy that calls `action` with true when the keyboard focus enters the text view and with
+    /// false when it leaves (first responder on macOS and iOS). Used by `find(_:)`.
+    func reportingFocus(_ action: (@MainActor (Bool) -> Void)?) -> RichText {
+        var copy = self
+        copy.focusChanged = action
+        return copy
+    }
+
     /// Returns a copy that calls `action` when the user clicks (taps) a link, in place of opening it. Without
     /// it a link opens through SwiftUI's `openURL` action, so a host can decide what opens with
     /// `.environment(\.openURL, ...)` too. In a disabled view (`.disabled(true)`) links do nothing, and look
@@ -157,13 +167,13 @@ public struct RichText: View {
         case .textKit1:
             RichTextRepresentableTK1(attributed: attributed, widthBehavior: widthBehavior, highlights: highlights,
                                      remoteImages: remoteImages, openLink: linkAction,
-                                     revealsCurrentMatch: revealsCurrentMatch,
+                                     revealsCurrentMatch: revealsCurrentMatch, onFocusChange: focusChanged,
                                      onCurrentMatchFrame: reportCurrentMatchFrame)
         case .textKit2:
             RichTextRepresentableTK2(attributed: attributed, metrics: metrics, widthBehavior: widthBehavior,
                                      highlights: highlights, remoteImages: remoteImages,
                                      openLink: linkAction, revealsCurrentMatch: revealsCurrentMatch,
-                                     onCurrentMatchFrame: reportCurrentMatchFrame)
+                                     onFocusChange: focusChanged, onCurrentMatchFrame: reportCurrentMatchFrame)
         }
     }
 
@@ -307,8 +317,34 @@ private func richTextFittingSize(storage: NSTextStorage?, container: NSTextConta
 // that offset, so the text renders low inside the bubble. Subtracting the offset draws the text from the top;
 // when there is no offset (the normal case, minY == 0) this is a no-op.
 final class RichTextTopAlignedTextView: NSTextView, RichTextDiagnosableTextView, RichTextHostSnapping,
-                                        RichTextHeldImageClicking {
+                                        RichTextHeldImageClicking, RichTextFocusReporting {
     let diag = RichTextViewDiagnostics()
+    var focusChanged: (@MainActor (Bool) -> Void)?
+
+    override func becomeFirstResponder() -> Bool {
+        let became = super.becomeFirstResponder()
+        if became {
+            reportFocus(true)
+        }
+        return became
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let resigned = super.resignFirstResponder()
+        if resigned {
+            reportFocus(false)
+        }
+        return resigned
+    }
+
+    // AppKit does not resign a first responder that leaves the window (the window takes the focus), so a
+    // focused document removed from the view tree would leave the find keys on window-wide.
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        if newWindow == nil, window?.firstResponder === self {
+            reportFocus(false)
+        }
+        super.viewWillMove(toWindow: newWindow)
+    }
     var snapsToHostBounds = false
     var onHeldImageClick: ((RichTextImageAttachment) -> Void)?
 
@@ -393,6 +429,7 @@ private struct RichTextRepresentableTK1:NSViewRepresentable {
     let remoteImages: RichTextRemoteImages
     let openLink: (@MainActor (URL) -> Void)?
     let revealsCurrentMatch: Bool
+    let onFocusChange: (@MainActor (Bool) -> Void)?
     let onCurrentMatchFrame: @MainActor (CGRect?) -> Void
 
     func makeCoordinator() -> TextKitStack {
@@ -432,6 +469,7 @@ private struct RichTextRepresentableTK1:NSViewRepresentable {
     }
 
     func updateNSView(_ textView: NSTextView, context: Context) {
+        (textView as? RichTextFocusReporting)?.focusChanged = onFocusChange
         let stack = context.coordinator
         if !stack.storage.isEqual(to: attributed) {
             (textView as? RichTextDiagnosableTextView)?.diag
@@ -516,6 +554,7 @@ private struct RichTextRepresentableTK1:UIViewRepresentable {
     let remoteImages: RichTextRemoteImages
     let openLink: (@MainActor (URL) -> Void)?
     let revealsCurrentMatch: Bool
+    let onFocusChange: (@MainActor (Bool) -> Void)?
     let onCurrentMatchFrame: @MainActor (CGRect?) -> Void
 
     func makeCoordinator() -> TextKitStack {
@@ -525,7 +564,7 @@ private struct RichTextRepresentableTK1:UIViewRepresentable {
     func makeUIView(context: Context) -> UITextView {
         let stack = context.coordinator
         stack.storage.setAttributedString(attributed)
-        let textView = UITextView(frame: .zero, textContainer: stack.container)
+        let textView = RichTextFocusTextView(frame: .zero, textContainer: stack.container)
         textView.isEditable = false
         textView.isSelectable = true
         textView.isScrollEnabled = false
@@ -549,6 +588,7 @@ private struct RichTextRepresentableTK1:UIViewRepresentable {
     }
 
     func updateUIView(_ textView: UITextView, context: Context) {
+        (textView as? RichTextFocusReporting)?.focusChanged = onFocusChange
         let stack = context.coordinator
         if !stack.storage.isEqual(to: attributed) {
             stack.storage.setAttributedString(attributed)

@@ -412,3 +412,22 @@ extension RichTextLayoutManager {
         return boundingRect(forGlyphRange: glyphs, in: container)
     }
 }
+
+/// A text view that tells `focusChanged` when it becomes or stops being the first responder (RichText.find(_:)
+/// uses it to keep the find keys to the document). The report waits for the next main-actor turn: a first
+/// responder change can come during a view update, where the find controller must not publish.
+@MainActor
+protocol RichTextFocusReporting: AnyObject {
+    var focusChanged: (@MainActor (Bool) -> Void)? { get set }
+}
+
+extension RichTextFocusReporting {
+    func reportFocus(_ focused: Bool) {
+        guard let focusChanged else {
+            return
+        }
+        Task { @MainActor in
+            focusChanged(focused)
+        }
+    }
+}

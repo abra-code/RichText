@@ -40,6 +40,18 @@ public final class RichTextFindController: ObservableObject {
     /// Whether the bar is shown. The controller only stores this; `richTextFindBar` reads it.
     @Published public var isPresented = false
 
+    /// Whether the keyboard focus is in the bound document. `RichText.find(_:)` sets it; a host that binds the
+    /// controller by hand (`bind(text:)`) sets it from its own view, or the find keys never act.
+    @Published public var documentHasFocus = false
+    /// Whether the keyboard focus is in the bar field (set by `RichTextFindBar`).
+    @Published public internal(set) var barHasFocus = false
+
+    /// Whether the find keys (Cmd-F, Cmd-G, Shift-Cmd-G and Escape) act: only while the focus is in the
+    /// document or in its bar, so they never take those keys from the rest of the window.
+    public var findKeysActive: Bool {
+        documentHasFocus || barHasFocus
+    }
+
     /// Bumped by `present(focus: true)` every time, so a repeat Cmd-F while the bar is already open
     /// still puts focus back in the field (a plain Bool would not change, and nothing would be
     /// published). The bar records the request it honored in `focusHonored`.
