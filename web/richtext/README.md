@@ -36,6 +36,12 @@ runs in a browser and in Node, and uses only the JavaScript standard library.
   `src/find/RichTextFindBar.js`: the find bar (the field, the count, previous and next, an options menu, Close), a
   port of `RichTextFindBar.swift`, and `attachFindKeys`, which gives a container Command-F, Command-G, Shift-Command-G
   and Escape (Control off a Mac) only while the focus is inside it. demo.html shows them.
+- `src/serialization/RichTextHTMLSerializer.js`, `RichTextMarkdownSerializer.js`: a document as HTML with inline
+  styles (a real table, loaded images embedded as data: URIs) and as Markdown, ports of the Kotlin serializers that
+  give the same bytes. `RichTextClipboard.js`: `write(blocks)` puts both on the clipboard, the HTML as the rich form
+  and the Markdown as the plain text, the hook for a "Copy as rich text" command (call it from a click or a key press).
+- `src/RichTextSelectAll.js`: `attachSelectAllKey`, Command-A (Control-A off a Mac) inside a rendered document
+  selects the document alone, not the page, while the focus is inside it.
 - `src/richtext.css`: the look, with the metrics of the Apple renderer at macOS sizes. The colors and the main lengths are
   a `--rt-*` variable a page can set (see the top of the file); the defaults follow light and dark mode.
 
@@ -50,4 +56,4 @@ HTTP (for example `python3 -m http.server` from its root) and open `/web/richtex
 `/web/richtext/demo.html?fixture=mixed-flagship`.
 
 Run the tests with `cd web/richtext && node --test`: the parse trees of every Fixtures/markdown/*.md against
-Fixtures/expected/*.json, the rendered structure against Fixtures/expected/*.html, the URL policy, the search engine (the cases of RichTextSearchTest.kt), the find controller and highlighter (the cases of RichTextFindControllerTest.kt), the find bar and keys, the image base URL and placeholder labels, the image element, and the syntax tokenizer (the cases of RichTextSyntaxHighlighterTest.kt).
+Fixtures/expected/*.json, the rendered structure against Fixtures/expected/*.html, the URL policy, the search engine (the cases of RichTextSearchTest.kt), the find controller and highlighter (the cases of RichTextFindControllerTest.kt), the find bar and keys, the image base URL and placeholder labels, the image element, the syntax tokenizer (the cases of RichTextSyntaxHighlighterTest.kt), the HTML serializer against Fixtures/expected/*.html byte for byte and the cases of RichTextSerializerTest.kt, the clipboard forms, and the select-all key.

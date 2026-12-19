@@ -12,9 +12,10 @@
      --rt-h1-line ... --rt-h6-line   heading line heights (a ratio of the heading size)
      --rt-h1-weight ... --rt-h6-weight   heading weights
      --rt-line-height    the line height of the text (inherited from the page when not set)
-   The defaults are macOS 27. iOS 27.2 (UIFont.preferredFont with the bold trait, UIFont.lineHeight, measured on the
-   iPhone 18 Pro simulator): body 17, line 20.29 (1.1935); headings 28 / 22 / 20 / 17 / 15 / 15, every line 1.1935 of
-   its size; weights 700 / 700 / 600 / 600 / 600 / 600 (the headline is Semibold already, so H4 is not Heavy).
+   The defaults are macOS 27. iOS 27.2 (UIFont.preferredFont with the bold trait, the lines RichText lays out with
+   TextKit 1, measured on the iPhone 18 Pro simulator): body 17 in a line of 22 (1.2941); headings 28 / 22 / 20 / 17 /
+   15 / 15 in lines of 34 / 28 / 25 / 22 / 20 / 20 (1.2143 / 1.2727 / 1.25 / 1.2941 / 1.3333 / 1.3333); weights
+   700 / 700 / 600 / 600 / 600 / 600 (the headline is Semibold already, so H4 is not Heavy).
      --rt-find-match     every find match                       --rt-find-current the current find match
      --rt-syntax-keyword, --rt-syntax-string, --rt-syntax-number, --rt-syntax-comment   code colors
    Inside the document the rules read private copies (--rt-i-*), so the fallbacks can follow dark mode while a

@@ -20,8 +20,9 @@
 <body>
 <div class="pane">
     <div><label>Fixture <select id="fixture"><option value="">(the text below)</option></select></label>
-    <label>Remote images <select id="remote"><option value="automatic">Automatic</option><option value="onClick">On click</option><option value="never">Never</option></select></label></div>
-    <span class="note" id="note">Fixtures load when the RichText repository is served over HTTP, for example python3 -m http.server from its root, then /web/richtext/demo.html. Click the document and press Command-F (Control-F) to find in it.</span>
+    <label>Remote images <select id="remote"><option value="automatic">Automatic</option><option value="onClick">On click</option><option value="never">Never</option></select></label>
+    <button id="copy" type="button">Copy as rich text</button></div>
+    <span class="note" id="note">Fixtures load when the RichText repository is served over HTTP, for example python3 -m http.server from its root, then /web/richtext/demo.html. Click the document and press Command-F (Control-F) to find in it, or Command-A (Control-A) to select it. Copy as rich text puts it on the clipboard as HTML and Markdown.</span>
     <textarea id="source" spellcheck="false"># RichText on the web
 
 A paragraph with **strong**, *emphasis*, ~~strikethrough~~, `inline code` and a [link](https://swift.org).
@@ -59,6 +60,8 @@ import { resolvingImageURLs } from "./src/model/RichTextDocumentBaseURL.js";
 import { RichTextFindController } from "./src/find/RichTextFindController.js";
 import { RichTextFindHighlighter } from "./src/find/RichTextFindHighlighter.js";
 import { RichTextFindBar, attachFindKeys } from "./src/find/RichTextFindBar.js";
+import { attachSelectAllKey } from "./src/RichTextSelectAll.js";
+import { RichTextClipboard } from "./src/serialization/RichTextClipboard.js";
 
 const fixtures = ["autolinks", "blockquotes", "commonmark-common", "edge-blank", "emphasis", "escapes", "fenced-code", "headings",
     "images-broken", "inline-code", "links-references", "lists", "mixed-flagship", "paragraphs-breaks", "pathological", "tables",
@@ -80,6 +83,16 @@ const controller = new RichTextFindController();
 const bar = new RichTextFindBar(controller, { returnFocus: () => findPane.focus() });
 findPane.prepend(bar.element);
 attachFindKeys(findPane, controller);
+attachSelectAllKey(findPane, { target: () => output });
+document.getElementById("copy").addEventListener("click", async () => {
+    const note = document.getElementById("note");
+    try {
+        await RichTextClipboard.write(resolvingImageURLs(parseMarkdown(source.value), base));
+        note.textContent = "Copied as HTML and Markdown.";
+    } catch (error) {
+        note.textContent = "Could not copy (" + error.message + ").";
+    }
+});
 const highlighter = new RichTextFindHighlighter(controller, output);
 for (const name of fixtures) {
     const option = document.createElement("option");
