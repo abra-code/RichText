@@ -28,6 +28,10 @@ final class RichTextGtkBuilderTests: XCTestCase {
 
     // Builds `markdown` and returns the buffer's text.
     private func build(_ markdown: String, theme: RichTextTheme = .default) -> String {
+        build(RichTextDocument(markdown: markdown), theme: theme)
+    }
+
+    private func build(_ document: RichTextDocument, theme: RichTextTheme = .default) -> String {
         if let buffer {
             g_object_unref(UnsafeMutableRawPointer(buffer))
         }
@@ -39,7 +43,7 @@ final class RichTextGtkBuilderTests: XCTestCase {
         }
         let builder = RichTextGtkBuilder(buffer: buffer, theme: theme, palette: palette, pango: pango)
         lastBuilder = builder
-        builder.build(RichTextDocument(markdown: markdown))
+        builder.build(document)
         links = builder.links
         var start = GtkTextIter()
         var end = GtkTextIter()
@@ -49,6 +53,57 @@ final class RichTextGtkBuilderTests: XCTestCase {
             g_free(text)
         }
         return String(cString: text)
+    }
+
+    // MARK: - renderedText
+
+    func testRenderedTextIsTheBuffersTextForEveryFixture() throws {
+        let folder = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/markdown", isDirectory: true)
+        let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "md" }
+        XCTAssertGreaterThan(files.count, 10)
+        for file in files {
+            let markdown = try String(contentsOf: file, encoding: .utf8)
+            assertRenderedTextIsTheBuffersText(markdown, file.lastPathComponent)
+        }
+    }
+
+    func testRenderedTextIsTheBuffersTextAtEachKindOfEnd() {
+        let table = "| a | b |\n|---|---|\n| ![x](y.png) | **z** |"
+        for last in ["para", "# head", "```\ncode\n```", "```\n```", "---", "- item", "-", "3. a\n4. b", "> quote",
+                     "> ```\n> in a quote\n> ```", "- ```\n  in an item\n  ```", "- a\n\n  b\n  - c", table, "![alt](a.png)",
+                     "one\\\ntwo", "nul \u{0} here", "e\u{301} \u{1F468}\u{200D}\u{1F469}"] {
+            assertRenderedTextIsTheBuffersText(last, last)
+            assertRenderedTextIsTheBuffersText("before\n\n" + last, last)
+            assertRenderedTextIsTheBuffersText(last + "\n\nafter", last)
+            assertRenderedTextIsTheBuffersText("```\ncode\n```\n\n" + last, last)
+        }
+        assertRenderedTextIsTheBuffersText("", "empty")
+    }
+
+    func testRenderedTextOfBlocksTheParserDoesNotMake() {
+        let blocks: [[RichTextBlock]] = [
+            [.paragraph([])], [.codeBlock(language: nil, code: "a\r")], [.paragraph([.text("a\r")])],
+            [.codeBlock(language: nil, code: "a"), .table(headers: [], alignments: [], rows: [])],
+            [.table(headers: [[.text("a")]], alignments: [], rows: [[[.text("b")], [.text("c")]], []])],
+            [.list(ordered: false, start: 1, tight: true, items: [[], [.codeBlock(language: nil, code: "x")]])],
+            [.thematicBreak, .blockQuote([])],
+        ]
+        for document in blocks.map(RichTextDocument.init(blocks:)) {
+            XCTAssertEqual(scalars(document.renderedText), scalars(build(document)), "\(document)")
+        }
+    }
+
+    private func assertRenderedTextIsTheBuffersText(_ markdown: String, _ name: String) {
+        let document = RichTextDocument(markdown: markdown)
+        XCTAssertEqual(scalars(document.renderedText), scalars(build(document)), name)
+    }
+
+    // Compared by scalar: Swift's == takes canonically equivalent strings as equal, whose offsets differ.
+    private func scalars(_ text: String) -> [UInt32] {
+        text.unicodeScalars.map(\.value)
     }
 
     // The character offset of the first `needle` in the buffer's text.

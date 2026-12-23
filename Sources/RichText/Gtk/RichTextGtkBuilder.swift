@@ -112,7 +112,7 @@ final class RichTextGtkBuilder {
         g_object_unref(UnsafeMutableRawPointer(buffer))
     }
 
-    /// Replaces the buffer's text with `document`.
+    /// Replaces the buffer's text with `document`. RichTextDocument.renderedText repeats what text each block gives.
     func build(_ document: RichTextDocument) {
         gtk_text_buffer_set_text(buffer, "", 0)
         offset = 0
