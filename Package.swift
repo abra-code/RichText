@@ -14,7 +14,7 @@
 //
 // On Windows the same platform-independent layers are built, with no renderer and no dependency: a WinUI view
 // needs ActionUI's WinUI shim, so ActionUI's RichText add-on draws the model there. The find engine is built there
-// too (Windows/: over Windows' own ICU, icu.dll), with the search tests.
+// too (Windows/: over Windows' own ICU, icu.dll), with the text that add-on shows for a document, for searching it.
 //
 // See Private/ios-richtext-view-design.md for the investigation and the phased plan (P0-P6).
 
@@ -107,9 +107,10 @@ let package = Package(
     ]
 )
 #elseif os(Windows)
-// The find engine over Windows' ICU, and its tests (the Linux engine's, reporting UTF-16 as on Apple platforms).
+// The find engine over Windows' ICU and the text it searches, and their tests (the find engine's are the Linux
+// engine's, reporting UTF-16 as on Apple platforms).
 let windowsSources = independentSources + ["Windows"]
-let windowsTests = independentTests + ["RichTextSearchTests.swift"]
+let windowsTests = ["Windows", "RichTextSearchTests.swift"] + independentTests
 
 let package = Package(
     name: "RichText",
@@ -152,7 +153,7 @@ let package = Package(
             dependencies: [.product(name: "AsyncImageCache", package: "AsyncImageCache")],
             exclude: ["Gtk", "Windows"]   // the Linux renderer, the Windows find engine
         ),
-        .testTarget(name: "RichTextTests", dependencies: ["RichText"], exclude: ["Gtk"]),
+        .testTarget(name: "RichTextTests", dependencies: ["RichText"], exclude: ["Gtk", "Windows"]),
     ]
 )
 #endif

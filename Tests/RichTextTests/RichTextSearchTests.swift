@@ -308,17 +308,21 @@ final class RichTextSearchTests: XCTestCase {
     }
     #endif
 
-    #if !os(Windows)
     func testRenderedTextIsWhatSearchRangesAreIn() {
         let document = RichTextDocument(markdown: "# Title\n\nSome *emphasis* and ![a cat](c.png).\n\n- one\n- two\n\n3. three")
         let text = document.renderedText
-        XCTAssertEqual(text, "Title\nSome emphasis and \u{FFFC}.\n\u{2022}\tone\n\u{2022}\ttwo\n3.\tthree")
+        #if os(Windows)
+        let gap = " "   // between a list marker and its item
+        #else
+        let gap = "\t"
+        #endif
+        XCTAssertEqual(text, "Title\nSome emphasis and \u{FFFC}.\n\u{2022}\(gap)one\n\u{2022}\(gap)two\n3.\(gap)three")
         XCTAssertEqual(RichTextSearch.matches(in: text, query: "cat").count, 0)
-        #if !os(Linux)
+        XCTAssertEqual(RichTextSearch.matches(in: text, query: "emphasis").count, 1)
+        #if !os(Linux) && !os(Windows)
         XCTAssertEqual(RichTextSearch.matches(in: text, query: "emphasis"), RichTextSearch.matches(in: document, query: "emphasis"))
         #endif
     }
-    #endif
 
     // MARK: - Plain text
 
