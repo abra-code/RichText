@@ -4,7 +4,7 @@
 // alt text, or for a held remote image the host a click would contact) until the image loads through
 // AsyncImageCache, then the image at its natural size, scaled down only to its room on the line (never up), as on
 // Apple platforms. Loading follows RichTextRemoteImages: automatic, on a click on the placeholder, or never; data:
-// and local file: images always load, and an image whose scheme is not allow-listed (javascript:, a relative path)
+// images always load, local file: images as the view's localImages says (at once without it), and an image whose scheme is not allow-listed (javascript:, a relative path)
 // never does.
 
 #if canImport(FoundationEssentials)
@@ -43,6 +43,7 @@ final class RichTextGtkImageSlot {
     private(set) var failed = false
     private(set) var loaded: PlatformImage?
     private var approved = false
+    private var isRefused = false      // by the host's rule for local images
     private var loading = false        // a load is in flight: starting again (a policy change) waits for it
     private let frame: UnsafeMutablePointer<GtkWidget>
     private let label: UnsafeMutablePointer<GtkWidget>
@@ -83,7 +84,13 @@ final class RichTextGtkImageSlot {
     }
 
     /// Shows the image if it is cached, else loads it or holds it as `policy` says, which is the policy for this image.
+    /// A local image under .never does not show from the cache either: the host refuses the picture itself.
     func start(policy: RichTextRemoteImages) {
+        isRefused = policy == .never && url.map(RichTextURLPolicy.isLocalImage) == true
+        if isRefused {
+            hide()
+            return
+        }
         guard loaded == nil, !loading else {
             return
         }
@@ -120,6 +127,9 @@ final class RichTextGtkImageSlot {
                     return
                 }
                 self.loading = false
+                guard !self.isRefused else {
+                    return
+                }
                 if let image {
                     self.show(image)
                 } else {
@@ -152,6 +162,18 @@ final class RichTextGtkImageSlot {
     private func refresh() {
         gtk_label_set_text(OpaquePointer(label), placeholderText)
         gtk_widget_set_cursor_from_name(frame, hold == .awaitingClick ? "pointer" : nil)
+    }
+
+    // The placeholder of a refused image, in place of the picture if that shows.
+    private func hide() {
+        if let picture {
+            gtk_box_remove(Self.cast(widget), picture)
+            gtk_box_append(Self.cast(widget), frame)
+            self.picture = nil
+            loaded = nil
+        }
+        setHold(.off)
+        applySize()
     }
 
     // The picture in place of the placeholder, at the display size (applySize).

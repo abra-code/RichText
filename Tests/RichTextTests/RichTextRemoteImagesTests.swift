@@ -144,6 +144,67 @@ final class RichTextRemoteImagesTests: XCTestCase {
         XCTAssertEqual(urls.map(RichTextImageLoading.isFetching), [true, true, false, true])
     }
 
+    func testARefusedLocalImageDoesNotShowFromTheCache() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer {
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let url = folder.appendingPathComponent("a.png")
+        try Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=")!.write(to: url)
+        let shown = RichTextImageAttachment(alt: "", url: url)
+        let loaded = expectation(description: "loaded")
+        loaded.assertForOverFulfill = false
+        RichTextImageLoading.startLoading(in: content([shown])) {
+            if shown.loadedImage != nil {
+                loaded.fulfill()
+            }
+        }
+        wait(for: [loaded], timeout: 5)
+
+        // The app has the file in its cache now, so a new view would show it before it asks.
+        let refused = RichTextImageAttachment(alt: "", url: url)
+        XCTAssertNotNil(refused.loadedImage)
+        let text = content([refused])
+        var answer = RichTextRemoteImages.never
+        func pass() {
+            RichTextImageLoading.startLoading(in: text, images: RichTextImagePolicy(remote: .automatic, local: { _ in answer }, in: text)) {}
+        }
+        pass()
+        XCTAssertNil(refused.loadedImage)
+        XCTAssertEqual(refused.hold, .off)
+        XCTAssertFalse(RichTextImageLoading.applyCached(in: text), "nor when another image arrives")
+        XCTAssertNil(refused.loadedImage)
+        // Waiting for a click is no refusal: the cached picture shows, as a remote one does.
+        answer = .onClick
+        pass()
+        XCTAssertNotNil(refused.loadedImage)
+        XCTAssertEqual(refused.hold, .none)
+    }
+
+    func testAnImageRefusedWhileItLoadsDoesNotShowWhenItArrives() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).png")
+        try Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=")!.write(to: url)
+        defer {
+            try? FileManager.default.removeItem(at: url)
+        }
+        let attachment = RichTextImageAttachment(alt: "", url: url)
+        let text = content([attachment])
+        let arrived = expectation(description: "arrived")
+        arrived.assertForOverFulfill = false
+        RichTextImageLoading.startLoading(in: text) {
+            if !RichTextImageLoading.isFetching(url) {
+                arrived.fulfill()
+            }
+        }
+        XCTAssertTrue(RichTextImageLoading.isFetching(url))
+        RichTextImageLoading.startLoading(in: text, images: RichTextImagePolicy(remote: .automatic, local: { _ in .never }, in: text)) {}
+        wait(for: [arrived], timeout: 5)
+        XCTAssertNotNil(RichTextImageLoading.cachedImage(for: url))
+        XCTAssertNil(attachment.loadedImage)
+        XCTAssertEqual(attachment.hold, .off)
+    }
+
     func testThePlaceholderOfALocalImageNamesNoHost() {
         let url = URL(string: "file://server/share/a.png")!
         XCTAssertEqual(RichTextImagePlaceholder.label(alt: "Plan", url: url, failed: false, hold: .awaitingClick, action: "Click"),

@@ -94,7 +94,26 @@ final class RichTextImageAttachment: NSTextAttachment {
         fatalError("init(coder:) has not been implemented")
     }
 
+    /// The host's rule for local images refuses this one. It keeps its placeholder also when its bytes are in the cache.
+    private(set) var isRefused = false
+
+    /// Refuses the image, also one that shows, or takes that back. Returns true when the attachment changed.
+    @discardableResult
+    func setRefused(_ refused: Bool) -> Bool {
+        guard refused != isRefused else {
+            return false
+        }
+        isRefused = refused
+        loadedImage = nil
+        hold = refused ? .off : .none
+        refresh()
+        return true
+    }
+
     func setImage(_ image: RTVImage) {
+        guard !isRefused else {
+            return
+        }
         loadedImage = image
         failed = false
         hold = .none
@@ -323,12 +342,20 @@ enum RichTextImageLoading {
     }
 
     /// Apply any cached images to the not-yet-loaded image attachments in `content` (a rendered attributed
-    /// string or a live NSTextStorage). Returns true if it changed anything.
+    /// string or a live NSTextStorage). With `images`, a local image that it refuses goes back to its placeholder
+    /// first, and one that it no longer refuses can show again. Returns true if it changed anything.
     @discardableResult
-    static func applyCached(in content: NSAttributedString) -> Bool {
+    static func applyCached(in content: NSAttributedString, images: RichTextImagePolicy? = nil) -> Bool {
         var changed = false
         content.enumerateAttribute(.attachment, in: NSRange(location: 0, length: content.length)) { value, _, _ in
-            guard let attachment = value as? RichTextImageAttachment, attachment.loadedImage == nil,
+            guard let attachment = value as? RichTextImageAttachment else {
+                return
+            }
+            if let images, let url = attachment.url, RichTextURLPolicy.isLocalImage(url),
+               attachment.setRefused(images.mode(for: url) == .never) {
+                changed = true
+            }
+            guard attachment.loadedImage == nil, !attachment.isRefused,
                   let url = attachment.url, RichTextURLPolicy.allowsImage(url),
                   let image = ImageStore.shared.cachedImage(for: imageRequest(for: url, decodeWidth: attachment.decodeWidth)) else {
                 return
@@ -346,8 +373,7 @@ enum RichTextImageLoading {
     /// live storage and re-lay-out).
     static func startLoading(in content: NSAttributedString, images: RichTextImagePolicy,
                              reload: @escaping @MainActor () -> Void) {
-        applyCached(in: content)
-        var placeholderChanged = false
+        var placeholderChanged = applyCached(in: content, images: images)
         content.enumerateAttribute(.attachment, in: NSRange(location: 0, length: content.length)) { value, _, _ in
             guard let attachment = value as? RichTextImageAttachment, attachment.loadedImage == nil else {
                 return

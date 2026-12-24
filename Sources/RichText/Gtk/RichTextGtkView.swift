@@ -44,7 +44,7 @@ public final class RichTextGtkView {
     }
 
     /// Asked when to load each local (`file:`) image. Without it they load at once, as showing a file sends nothing
-    /// anywhere. Pass it to init so it holds from the first load; setting it later applies to the images not loaded yet.
+    /// anywhere. One answered with `.never` does not show from the cache either. Pass it to init so it holds from the first load.
     public var localImages: (@MainActor (URL) -> RichTextRemoteImages)? {
         didSet {
             startImages()

@@ -461,6 +461,46 @@ final class RichTextGtkViewTests: XCTestCase {
         XCTAssertEqual(slot.loaded?.pixelWidth, 9)
     }
 
+    func testARefusedLocalImageDoesNotShowFromTheCache() throws {
+        let file = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("richtext-\(UUID().uuidString).png")
+        try XCTUnwrap(Data(base64Encoded: try pngDataURL(width: 9, height: 7)
+            .replacingOccurrences(of: "data:image/png;base64,", with: ""))).write(to: file)
+        defer {
+            try? FileManager.default.removeItem(at: file)
+        }
+        let markdown = "![dot](\(file.absoluteString))"
+        let view = RichTextGtkView(markdown: markdown)
+        let slot = try XCTUnwrap(view.imageSlots.first)
+        pump(until: { slot.loaded != nil })
+        XCTAssertEqual(slot.loaded?.pixelWidth, 9)
+
+        // Another view, now that the app has the file in its cache.
+        let refusing = RichTextGtkView(markdown: markdown, localImages: { _ in .never })
+        XCTAssertNil(refusing.imageSlots.first?.loaded)
+        XCTAssertEqual(refusing.imageSlots.first?.hold, .off)
+        refusing.localImages = { _ in .onClick }
+        XCTAssertEqual(refusing.imageSlots.first?.loaded?.pixelWidth, 9, "waiting for a click is no refusal")
+
+        // A picture that shows goes, and comes back.
+        view.localImages = { _ in .never }
+        XCTAssertNil(slot.loaded)
+        XCTAssertEqual(slot.placeholderText, "dot\nNot loaded: a local file")
+        view.localImages = nil
+        XCTAssertEqual(slot.loaded?.pixelWidth, 9)
+
+        // Refused while it loads: it does not show when it arrives.
+        let other = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("richtext-\(UUID().uuidString).png")
+        try FileManager.default.copyItem(at: file, to: other)
+        defer {
+            try? FileManager.default.removeItem(at: other)
+        }
+        let late = RichTextGtkView(markdown: "![dot](\(other.absoluteString))")
+        late.localImages = { _ in .never }
+        pump(milliseconds: 500)
+        XCTAssertNil(late.imageSlots.first?.loaded)
+        XCTAssertEqual(late.imageSlots.first?.hold, .off)
+    }
+
     func testTheRuleForLocalImagesIsAskedForEachOfThem() throws {
         let markdown = "![a](file:///none/asked.png) ![b](file:///none/refused.png) ![c](https://charts.example/c.png)"
         let view = RichTextGtkView(markdown: markdown, remoteImages: .never, localImages: { url in

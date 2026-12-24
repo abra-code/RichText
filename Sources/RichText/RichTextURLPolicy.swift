@@ -21,8 +21,9 @@ import Foundation
 /// - so Markdown written by an untrusted party (a model, an agent, a web page) can use an image to send data
 /// wherever it likes the moment it is shown. `data:` images carry their bytes inline and local `file:` images
 /// send nothing, so both are always shown, unless the host has a rule of its own for local images (the view's
-/// `localImages`), for which it uses the same three cases. An image already in the process-wide cache is shown in every mode,
-/// since showing cached bytes sends nothing.
+/// `localImages`), for which it uses the same three cases. A remote image already in the process-wide cache is
+/// shown in every mode, since showing cached bytes sends nothing. A local one that the host's rule answers with `.never` is
+/// not: the host refuses the picture itself.
 public enum RichTextRemoteImages: String, Sendable, Hashable, CaseIterable {
     /// Fetched as soon as the document renders: the default, and the behavior before this option existed.
     case automatic

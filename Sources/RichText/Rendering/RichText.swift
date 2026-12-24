@@ -105,7 +105,8 @@ public struct RichText: View {
 
     /// Returns a copy that asks `rule` when to load each local (`file:`) image. Without it they load at once: showing a
     /// file sends nothing anywhere. A host uses it for Markdown whose writer should not choose which files are shown, or
-    /// where a file's address could name another computer. Like the rest of a view it is asked again on an update.
+    /// where a file's address could name another computer. One it answers with `.never` does not show even when the app
+    /// has already loaded that file elsewhere. Like the rest of a view it is asked again on an update.
     public func localImages(_ rule: (@MainActor (URL) -> RichTextRemoteImages)?) -> RichText {
         var copy = self
         copy.localImages = rule

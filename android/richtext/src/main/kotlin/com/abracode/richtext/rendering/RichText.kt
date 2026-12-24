@@ -536,7 +536,8 @@ private fun BlockImageView(image: RichTextInline.Image, scope: RichTextScope) {
 // An image, block or inline: the picture; an "(unavailable)" placeholder for a scheme that is not allow-listed
 // (javascript:, a relative path), never fetched; or, for an image that is held ([RichTextScope.imageMode]), a
 // placeholder naming its host - which a tap loads under ON_CLICK, but not in a disabled view. An image already in the
-// memory cache shows in every mode, since showing cached bytes sends nothing (as on Apple platforms).
+// cache shows in every mode, since showing cached bytes sends nothing (as on Apple platforms), except a local one under
+// NEVER: there the host refuses the picture itself.
 @Composable
 private fun ImageContent(url: String, alt: String, scope: RichTextScope, modifier: Modifier) {
     if (!RichTextURLPolicy.allowsImage(url)) {
@@ -552,7 +553,9 @@ private fun ImageContent(url: String, alt: String, scope: RichTextScope, modifie
     // image that arrived after the first composition (shown under AUTOMATIC, or after a tap) stays shown after a
     // switch to ON_CLICK or NEVER. AUTOMATIC never looks.
     val hold = when {
-        !held || ImageStore.shared(context).cachedOriginalBytes(url) != null -> RichTextImageHold.NONE
+        !held -> RichTextImageHold.NONE
+        mode == RichTextRemoteImages.NEVER && RichTextURLPolicy.isLocalImage(url) -> RichTextImageHold.OFF
+        ImageStore.shared(context).cachedOriginalBytes(url) != null -> RichTextImageHold.NONE
         mode == RichTextRemoteImages.NEVER -> RichTextImageHold.OFF
         else -> RichTextImageHold.AWAITING_CLICK
     }
