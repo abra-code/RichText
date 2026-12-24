@@ -7,8 +7,9 @@ import java.net.URI
  * the image's host that this document was rendered, from which address, and anything the URL carries - so Markdown
  * written by an untrusted party (a model, an agent, a web page) can use an image to send data wherever it likes the
  * moment it is shown. `data:` images carry their bytes inline and local `file:` images send nothing, so both are
- * always shown. An image already in the process-wide memory cache is shown in every mode, since showing cached bytes
- * sends nothing. A port of Swift's `RichTextRemoteImages`.
+ * always shown, unless the host has a rule of its own for local images (`localImages` of the view), for which it uses
+ * the same three cases. An image already in the process-wide memory cache is shown in every mode, since showing cached
+ * bytes sends nothing. A port of Swift's `RichTextRemoteImages`.
  */
 enum class RichTextRemoteImages {
     /** Fetched as soon as the document renders: the default. */
@@ -20,25 +21,32 @@ enum class RichTextRemoteImages {
 }
 
 /** Why an image that is not loaded is not being fetched. A port of Swift's `RichTextImageHold`. */
-internal enum class RichTextImageHold {
+enum class RichTextImageHold {
     /** Not held: loading, failed, or about to load. */
     NONE,
-    /** A remote image under ON_CLICK: fetched when the user taps its placeholder. */
+    /** An image under ON_CLICK: fetched when the user taps its placeholder. */
     AWAITING_CLICK,
-    /** A remote image under NEVER. */
+    /** An image under NEVER. */
     OFF,
 }
 
 /** What an image's placeholder says, as on every renderer. A port of Swift's `RichTextImagePlaceholder`. */
-internal object RichTextImagePlaceholder {
+object RichTextImagePlaceholder {
     /** The placeholder's text. [action] is the verb of the touch that loads a held image ("Tap"). */
     fun label(alt: String, url: String?, failed: Boolean, hold: RichTextImageHold, action: String): String {
+        val isLocal = url != null && RichTextURLPolicy.isLocalImage(url)
         // The host as written, percent escapes kept: a decoded host could show an escaped "/" or line break and
         // pass one domain off as another.
         val host = url?.let { hostOf(it) } ?: "the web"
         return when (hold) {
-            RichTextImageHold.AWAITING_CLICK -> "${alt.ifEmpty { "Image" }}\n$action to load from $host"
-            RichTextImageHold.OFF -> "${alt.ifEmpty { "Image" }}\nNot loaded from $host: remote images are off"
+            RichTextImageHold.AWAITING_CLICK -> {
+                val what = if (isLocal) "the local file" else "from $host"
+                "${alt.ifEmpty { "Image" }}\n$action to load $what"
+            }
+            RichTextImageHold.OFF -> {
+                val why = if (isLocal) "Not loaded: a local file" else "Not loaded from $host: remote images are off"
+                "${alt.ifEmpty { "Image" }}\n$why"
+            }
             RichTextImageHold.NONE -> when {
                 failed -> if (alt.isEmpty()) "image unavailable" else "$alt (unavailable)"
                 else -> alt.ifEmpty { "loading image..." }

@@ -51,4 +51,13 @@ class RichTextRemoteImagesTest {
         assertEquals("chart", RichTextImagePlaceholder.label("chart", null, false, RichTextImageHold.NONE, "Tap"))
         assertEquals("loading image...", RichTextImagePlaceholder.label("", null, false, RichTextImageHold.NONE, "Tap"))
     }
+
+    @Test
+    fun `the placeholder of a local image names no host`() {
+        val url = "file://server/share/a.png"
+        assertEquals("Plan\nTap to load the local file",
+                     RichTextImagePlaceholder.label("Plan", url, false, RichTextImageHold.AWAITING_CLICK, "Tap"))
+        assertEquals("Image\nNot loaded: a local file",
+                     RichTextImagePlaceholder.label("", url, false, RichTextImageHold.OFF, "Tap"))
+    }
 }

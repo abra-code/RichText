@@ -82,7 +82,7 @@ final class RichTextGtkImageSlot {
         url.map { ImageRequest(url: $0, targetWidth: Self.decodeMaxWidth) }
     }
 
-    /// Shows the image if it is cached, else loads it or holds it as `policy` says.
+    /// Shows the image if it is cached, else loads it or holds it as `policy` says, which is the policy for this image.
     func start(policy: RichTextRemoteImages) {
         guard loaded == nil, !loading else {
             return
@@ -99,19 +99,17 @@ final class RichTextGtkImageSlot {
         }
         // A click approves the image under .onClick only; it does not outlive a switch to .never (a clicked
         // image whose fetch failed would otherwise be fetched again), as on Apple platforms.
-        if RichTextURLPolicy.isRemoteImage(url) {
-            switch policy {
-            case .never:
-                setHold(.off)
+        switch policy {
+        case .never:
+            setHold(.off)
+            return
+        case .onClick:
+            if !approved {
+                setHold(.awaitingClick)
                 return
-            case .onClick:
-                if !approved {
-                    setHold(.awaitingClick)
-                    return
-                }
-            case .automatic:
-                break
             }
+        case .automatic:
+            break
         }
         setHold(.none)
         loading = true

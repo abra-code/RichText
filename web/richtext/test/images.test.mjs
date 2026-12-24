@@ -297,3 +297,32 @@ test("under onClick a copy from an earlier drawing is let go with its frame", as
     // The stub frames are never connected, so a copy that is still held would load too.
     assert.equal(created.length, 1, "only the kept copy loads");
 });
+
+test("the rule for local images is asked for each of them", () => {
+    const asked = [];
+    const make = createImageMaker({
+        remoteImages: "never",
+        localImages: (address) => {
+            asked.push(address);
+            return address.endsWith("asked.png") ? "onClick" : address.endsWith("refused.png") ? "never" : "automatic";
+        },
+    });
+    const document = createStubDocument();
+    const drawn = (url) => {
+        const frame = make({ alt: "a", url, inTableCell: false, document });
+        return frame.childNodes[0].textContent;
+    };
+    assert.equal(drawn("file:///x/asked.png"), "aClickTap to load the local file");
+    assert.equal(drawn("file:///x/refused.png"), "aNot loaded: a local file");
+    assert.equal(drawn("file:///x/shown.png"), "a");
+    assert.equal(drawn("https://charts.example/c.png"), "aNot loaded from charts.example: remote images are off");
+    assert.deepEqual(asked, ["file:///x/asked.png", "file:///x/refused.png", "file:///x/shown.png"]);
+});
+
+test("a rule for local images that fails or says nothing holds the image", () => {
+    for (const localImages of [() => undefined, () => null, () => { throw new Error("broken"); }]) {
+        const document = createStubDocument();
+        const frame = createImageMaker({ localImages })({ alt: "a", url: "file:///x/a.png", inTableCell: false, document });
+        assert.equal(frame.childNodes[0].textContent, "aClickTap to load the local file");
+    }
+});

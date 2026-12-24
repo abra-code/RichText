@@ -42,6 +42,7 @@ public struct RichText: View {
     private var widthBehavior: RichTextWidthBehavior = .fill
     private var highlights: RichTextHighlights?
     private var remoteImages: RichTextRemoteImages = .automatic
+    private var localImages: (@MainActor (URL) -> RichTextRemoteImages)?
     private var revealsCurrentMatch = false
     // Told when the keyboard focus enters or leaves the text view (RichText.find(_:) sets it).
     private var focusChanged: (@MainActor (Bool) -> Void)?
@@ -99,6 +100,15 @@ public struct RichText: View {
     public func remoteImages(_ policy: RichTextRemoteImages) -> RichText {
         var copy = self
         copy.remoteImages = policy
+        return copy
+    }
+
+    /// Returns a copy that asks `rule` when to load each local (`file:`) image. Without it they load at once: showing a
+    /// file sends nothing anywhere. A host uses it for Markdown whose writer should not choose which files are shown, or
+    /// where a file's address could name another computer. Like the rest of a view it is asked again on an update.
+    public func localImages(_ rule: (@MainActor (URL) -> RichTextRemoteImages)?) -> RichText {
+        var copy = self
+        copy.localImages = rule
         return copy
     }
 
@@ -166,15 +176,19 @@ public struct RichText: View {
         switch engine {
         case .textKit1:
             RichTextRepresentableTK1(attributed: attributed, widthBehavior: widthBehavior, highlights: highlights,
-                                     remoteImages: remoteImages, openLink: linkAction,
+                                     images: imagePolicy, openLink: linkAction,
                                      revealsCurrentMatch: revealsCurrentMatch, onFocusChange: focusChanged,
                                      onCurrentMatchFrame: reportCurrentMatchFrame)
         case .textKit2:
             RichTextRepresentableTK2(attributed: attributed, metrics: metrics, widthBehavior: widthBehavior,
-                                     highlights: highlights, remoteImages: remoteImages,
+                                     highlights: highlights, images: imagePolicy,
                                      openLink: linkAction, revealsCurrentMatch: revealsCurrentMatch,
                                      onFocusChange: focusChanged, onCurrentMatchFrame: reportCurrentMatchFrame)
         }
+    }
+
+    private var imagePolicy: RichTextImagePolicy {
+        RichTextImagePolicy(remote: remoteImages, local: localImages, in: attributed)
     }
 
     // What a link does: the openLink action, else SwiftUI's openURL; nothing in a disabled view.
@@ -211,8 +225,8 @@ private final class TextKitStack {
     let matchFrames = RichTextMatchFrameReporter()
     // Bumped on every content replacement, so the reporter sees a same-length replacement.
     var contentGeneration = 0
-    // The remote-image policy the current content was loaded under; a change re-runs the loading pass.
-    var remoteImages: RichTextRemoteImages = .automatic
+    // The image policy the current content was loaded under; a change re-runs the loading pass.
+    var images = RichTextImagePolicy()
     // The text view's delegate for link clicks (RichTextLinkOpener), made with the view.
     var links: RichTextLinkOpener?
     #if canImport(UIKit)
@@ -426,7 +440,7 @@ private struct RichTextRepresentableTK1:NSViewRepresentable {
     let attributed: NSAttributedString
     let widthBehavior: RichTextWidthBehavior
     let highlights: RichTextHighlights?
-    let remoteImages: RichTextRemoteImages
+    let images: RichTextImagePolicy
     let openLink: (@MainActor (URL) -> Void)?
     let revealsCurrentMatch: Bool
     let onFocusChange: (@MainActor (Bool) -> Void)?
@@ -478,7 +492,7 @@ private struct RichTextRepresentableTK1:NSViewRepresentable {
             stack.contentGeneration += 1
             textView.invalidateIntrinsicContentSize()
             startImageLoading(textView, stack)
-        } else if stack.remoteImages != remoteImages {
+        } else if stack.images != images {
             startImageLoading(textView, stack)
         }
         stack.links?.attach(to: textView, open: openLink)
@@ -505,13 +519,13 @@ private struct RichTextRepresentableTK1:NSViewRepresentable {
         }, report: onCurrentMatchFrame)
     }
 
-    // Fetch image attachments (as remoteImages allows); when each arrives, re-apply cached images to the LIVE
+    // Fetch image attachments (as images allows); when each arrives, re-apply cached images to the LIVE
     // storage and re-lay-out (the attachment's placeholder size grows to the image size). Runs against
     // stack.storage, not the captured `attributed`, so it is correct even if SwiftUI rebuilt the view with a
     // new attributed string.
     private func startImageLoading(_ textView: NSTextView, _ stack: TextKitStack) {
-        stack.remoteImages = remoteImages
-        RichTextImageLoading.startLoading(in: stack.storage, remoteImages: remoteImages,
+        stack.images = images
+        RichTextImageLoading.startLoading(in: stack.storage, images: images,
                                           reload: imageReload(textView, stack))
     }
 
@@ -551,7 +565,7 @@ private struct RichTextRepresentableTK1:UIViewRepresentable {
     let attributed: NSAttributedString
     let widthBehavior: RichTextWidthBehavior
     let highlights: RichTextHighlights?
-    let remoteImages: RichTextRemoteImages
+    let images: RichTextImagePolicy
     let openLink: (@MainActor (URL) -> Void)?
     let revealsCurrentMatch: Bool
     let onFocusChange: (@MainActor (Bool) -> Void)?
@@ -595,7 +609,7 @@ private struct RichTextRepresentableTK1:UIViewRepresentable {
             stack.contentGeneration += 1
             textView.invalidateIntrinsicContentSize()
             startImageLoading(textView, stack)
-        } else if stack.remoteImages != remoteImages {
+        } else if stack.images != images {
             startImageLoading(textView, stack)
         }
         stack.links?.attach(to: textView, open: openLink)
@@ -623,8 +637,8 @@ private struct RichTextRepresentableTK1:UIViewRepresentable {
 
     // See the AppKit twin: reload against the LIVE storage so it survives view/attributed rebuilds.
     private func startImageLoading(_ textView: UITextView, _ stack: TextKitStack) {
-        stack.remoteImages = remoteImages
-        RichTextImageLoading.startLoading(in: stack.storage, remoteImages: remoteImages,
+        stack.images = images
+        RichTextImageLoading.startLoading(in: stack.storage, images: images,
                                           reload: imageReload(textView, stack))
     }
 

@@ -24,6 +24,35 @@ import AppKit
 import UIKit
 #endif
 
+/// When the images of a view load: the remote ones by one rule, each local one by its own (`local`), and one that is in
+/// neither at once. The host's rule for local images is asked for each of them when a view is made or updated, so that
+/// two policies compare, and an update that changes nothing starts nothing.
+struct RichTextImagePolicy: Equatable {
+    var remote: RichTextRemoteImages = .automatic
+    var local: [URL: RichTextRemoteImages] = [:]
+
+    init(remote: RichTextRemoteImages = .automatic) {
+        self.remote = remote
+    }
+
+    @MainActor
+    init(remote: RichTextRemoteImages, local rule: (@MainActor (URL) -> RichTextRemoteImages)?, in content: NSAttributedString) {
+        self.remote = remote
+        guard let rule else {
+            return
+        }
+        content.enumerateAttribute(.attachment, in: NSRange(location: 0, length: content.length)) { value, _, _ in
+            if let url = (value as? RichTextImageAttachment)?.url, RichTextURLPolicy.isLocalImage(url), local[url] == nil {
+                local[url] = rule(url)
+            }
+        }
+    }
+
+    func mode(for url: URL) -> RichTextRemoteImages {
+        RichTextURLPolicy.isRemoteImage(url) ? remote : local[url] ?? .automatic
+    }
+}
+
 /// An image attachment that is a placeholder until its bytes load, then shows the (width-capped) image.
 final class RichTextImageAttachment: NSTextAttachment {
     let url: URL?
@@ -310,12 +339,12 @@ enum RichTextImageLoading {
         return changed
     }
 
-    /// Start loading every not-yet-cached image URL in `content`, as `remoteImages` allows: under `.onClick`
-    /// and `.never` a remote (http / https) image is held with a placeholder instead of fetched, unless (under
+    /// Start loading every not-yet-cached image URL in `content`, as `images` allows: under `.onClick`
+    /// and `.never` an image is held with a placeholder instead of fetched, unless (under
     /// `.onClick` only) the user already clicked it. `reload` is called on the main actor after each load
     /// finishes, and once more when this pass changed a placeholder (it should re-apply cached images to the
     /// live storage and re-lay-out).
-    static func startLoading(in content: NSAttributedString, remoteImages: RichTextRemoteImages = .automatic,
+    static func startLoading(in content: NSAttributedString, images: RichTextImagePolicy,
                              reload: @escaping @MainActor () -> Void) {
         applyCached(in: content)
         var placeholderChanged = false
@@ -334,9 +363,9 @@ enum RichTextImageLoading {
             }
             // A click approved the image under .onClick; it does not outlive a switch to .never (a clicked
             // image whose fetch failed would otherwise be fetched again here).
-            let held = remoteImages == .never || (remoteImages == .onClick && !attachment.approved)
-            if RichTextURLPolicy.isRemoteImage(url), held {
-                if attachment.setHold(remoteImages == .onClick ? .awaitingClick : .off) {
+            let mode = images.mode(for: url)
+            if mode == .never || (mode == .onClick && !attachment.approved) {
+                if attachment.setHold(mode == .onClick ? .awaitingClick : .off) {
                     placeholderChanged = true
                 }
                 return

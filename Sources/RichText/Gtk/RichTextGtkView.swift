@@ -39,9 +39,26 @@ public final class RichTextGtkView {
     /// yet (a load already started goes on).
     public var remoteImages: RichTextRemoteImages = .automatic {
         didSet {
-            for slot in imageSlots {
-                slot.start(policy: remoteImages)
+            startImages()
+        }
+    }
+
+    /// Asked when to load each local (`file:`) image. Without it they load at once, as showing a file sends nothing
+    /// anywhere. Pass it to init so it holds from the first load; setting it later applies to the images not loaded yet.
+    public var localImages: (@MainActor (URL) -> RichTextRemoteImages)? {
+        didSet {
+            startImages()
+        }
+    }
+
+    private func startImages() {
+        for slot in imageSlots {
+            var policy = RichTextRemoteImages.automatic
+            if let url = slot.url {
+                policy = RichTextURLPolicy.isRemoteImage(url) ? remoteImages
+                    : RichTextURLPolicy.isLocalImage(url) ? localImages?(url) ?? .automatic : .automatic
             }
+            slot.start(policy: policy)
         }
     }
 
@@ -83,10 +100,12 @@ public final class RichTextGtkView {
     }
 
     public init(document: RichTextDocument, theme: RichTextTheme = .default,
-                remoteImages: RichTextRemoteImages = .automatic) {
+                remoteImages: RichTextRemoteImages = .automatic,
+                localImages: (@MainActor (URL) -> RichTextRemoteImages)? = nil) {
         self.document = document
         self.theme = theme
         self.remoteImages = remoteImages
+        self.localImages = localImages
         let made = RichTextGtkDecoratedTextView.make()
         g_object_ref_sink(UnsafeMutableRawPointer(made))
         widget = OpaquePointer(made)
@@ -104,8 +123,10 @@ public final class RichTextGtkView {
     /// paths (`img/a.png`) resolve against it (see `RichTextDocument.resolvingImageURLs(against:)`). Without
     /// it they cannot load.
     public convenience init(markdown: String, baseURL: URL? = nil, theme: RichTextTheme = .default,
-                            remoteImages: RichTextRemoteImages = .automatic) {
-        self.init(document: Self.parse(markdown, baseURL: baseURL), theme: theme, remoteImages: remoteImages)
+                            remoteImages: RichTextRemoteImages = .automatic,
+                            localImages: (@MainActor (URL) -> RichTextRemoteImages)? = nil) {
+        self.init(document: Self.parse(markdown, baseURL: baseURL), theme: theme, remoteImages: remoteImages,
+                  localImages: localImages)
     }
 
     /// Shows `markdown`, parsed, with relative image paths resolved against `baseURL` as in `init(markdown:)`.
@@ -181,9 +202,7 @@ public final class RichTextGtkView {
             gtk_text_view_add_child_at_anchor(textView, slot.widget, image.anchor)
             return slot
         }
-        for slot in imageSlots {
-            slot.start(policy: remoteImages)
-        }
+        startImages()
         imageColumn = nil
         applyImageColumn()
         layoutRedraws = 0

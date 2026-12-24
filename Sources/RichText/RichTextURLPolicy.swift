@@ -20,7 +20,8 @@ import Foundation
 /// tells the image's host that this document was rendered, from which address, and anything the URL carries
 /// - so Markdown written by an untrusted party (a model, an agent, a web page) can use an image to send data
 /// wherever it likes the moment it is shown. `data:` images carry their bytes inline and local `file:` images
-/// send nothing, so both are always shown. An image already in the process-wide cache is shown in every mode,
+/// send nothing, so both are always shown, unless the host has a rule of its own for local images (the view's
+/// `localImages`), for which it uses the same three cases. An image already in the process-wide cache is shown in every mode,
 /// since showing cached bytes sends nothing.
 public enum RichTextRemoteImages: String, Sendable, Hashable, CaseIterable {
     /// Fetched as soon as the document renders: the default, and the behavior before this option existed.
@@ -70,5 +71,10 @@ public enum RichTextURLPolicy {
             return false
         }
         return scheme != "data" && scheme != "file"
+    }
+
+    /// Whether an image URL names a file (`file:`), which a view's `localImages` governs.
+    public static func isLocalImage(_ url: URL) -> Bool {
+        url.scheme?.lowercased() == "file"
     }
 }

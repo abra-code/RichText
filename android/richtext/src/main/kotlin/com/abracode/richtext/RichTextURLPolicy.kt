@@ -55,6 +55,9 @@ object RichTextURLPolicy {
         return scheme != "data" && scheme != "file"
     }
 
+    /** Whether an image URL names a file (`file:`), which the `localImages` of a view governs. */
+    fun isLocalImage(url: String): Boolean = schemeOf(url)?.lowercase() == "file"
+
     // RFC 3986 scheme: ALPHA *( ALPHA / DIGIT / "+" / "-" / "." ) terminated by ':'. Returns the scheme (without
     // the ':'), or null when the string does not begin with an absolute scheme - the same distinction Swift's
     // URL(string:).scheme draws between an absolute URL and a relative/scheme-less one.

@@ -127,6 +127,31 @@ final class RichTextRemoteImagesTests: XCTestCase {
                                                                 hold: attachment.hold), "local (unavailable)")
     }
 
+    func testTheRuleForLocalImagesIsAskedForEachOfThem() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let urls = ["shown", "asked", "refused"].map { folder.appendingPathComponent("\($0).png") } + [remoteURL()]
+        let attachments = urls.map { RichTextImageAttachment(alt: "", url: $0) }
+        let text = content(attachments)
+        let policy = RichTextImagePolicy(remote: .automatic, local: { url in
+            XCTAssertTrue(url.isFileURL, "only a local image is asked about")
+            return url.lastPathComponent == "shown.png" ? .automatic : url.lastPathComponent == "asked.png" ? .onClick : .never
+        }, in: text)
+        RichTextImageLoading.startLoading(in: text, images: policy) {}
+        XCTAssertEqual(attachments.map(\.hold), [.none, .awaitingClick, .off, .none])
+        XCTAssertEqual(urls.map(RichTextImageLoading.isFetching), [true, false, false, true])
+        XCTAssertTrue(RichTextImageLoading.loadOnClick(attachments[1], in: text) {})
+        XCTAssertFalse(RichTextImageLoading.loadOnClick(attachments[2], in: text) {})
+        XCTAssertEqual(urls.map(RichTextImageLoading.isFetching), [true, true, false, true])
+    }
+
+    func testThePlaceholderOfALocalImageNamesNoHost() {
+        let url = URL(string: "file://server/share/a.png")!
+        XCTAssertEqual(RichTextImagePlaceholder.label(alt: "Plan", url: url, failed: false, hold: .awaitingClick, action: "Click"),
+                       "Plan\nClick to load the local file")
+        XCTAssertEqual(RichTextImagePlaceholder.label(alt: "", url: url, failed: false, hold: .off, action: "Click"),
+                       "Image\nNot loaded: a local file")
+    }
+
     // MARK: - Click
 
     func testAClickFetchesTheHeldImage() {
@@ -497,3 +522,10 @@ private final class ImageArrivesMidPass: NSAttributedString {
     }
 }
 #endif
+
+private extension RichTextImageLoading {
+    static func startLoading(in content: NSAttributedString, remoteImages: RichTextRemoteImages = .automatic,
+                             reload: @escaping @MainActor () -> Void) {
+        startLoading(in: content, images: RichTextImagePolicy(remote: remoteImages), reload: reload)
+    }
+}

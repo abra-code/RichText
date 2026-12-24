@@ -30,7 +30,7 @@ drops into a `ScrollView` / `VStack` / a chat transcript directly. See `Demo/` f
 
 ## Local images
 
-Markdown read from a file names pictures beside it by relative paths (`![](img/diagram.png)`). Pass the document's own location and they load: `RichText(markdown: text, baseURL: fileURL)`, `RichTextGtkView(markdown: text, baseURL: fileURL)`, `RichText(markdown, baseUrl = ...)` on Android, or `RichTextDocument.resolvingImageURLs(against:)` for a document built another way. Without it, a relative path names nothing and shows as unavailable. Local `file:` images, like `data:` images, send nothing anywhere and always show. Against a web page's address, relative paths become remote images, which `remoteImages` governs.
+Markdown read from a file names pictures beside it by relative paths (`![](img/diagram.png)`). Pass the document's own location and they load: `RichText(markdown: text, baseURL: fileURL)`, `RichTextGtkView(markdown: text, baseURL: fileURL)`, `RichText(markdown, baseUrl = ...)` on Android, or `RichTextDocument.resolvingImageURLs(against:)` for a document built another way. Without it, a relative path names nothing and shows as unavailable. Local `file:` images, like `data:` images, send nothing anywhere and always show, unless the host has a rule for them (see below). Against a web page's address, relative paths become remote images, which `remoteImages` governs.
 
 ## Remote images
 
@@ -39,7 +39,7 @@ Fetching an image is itself a disclosure: the request tells the image's host tha
 - `.onClick`: a placeholder shows the image's alt text and host ("Click to load from example.com", "Tap" on iOS); a click on it fetches that one image. In a disabled view (`.disabled(true)`) the click does nothing.
 - `.never`: the placeholder says remote images are off.
 
-`data:` and local `file:` images always show. An image already in the shared cache shows in every mode, since showing cached bytes sends nothing. On Android it is the `remoteImages` parameter of the `RichText` composable (`RichTextRemoteImages.AUTOMATIC`, `ON_CLICK`, `NEVER`); a held image's placeholder says "Tap to load from ...".
+`data:` images always show, and so do local `file:` images unless the host gives a rule for them: `localImages(_:)` is called with the address of each and returns one of the same three cases. Use it for Markdown whose writer should not choose which files are shown. The address is what the writer wrote, so a rule that compares paths has to resolve `..` and symbolic links first. An image already in the shared cache shows in every mode, since showing cached bytes sends nothing. On Android it is the `remoteImages` parameter of the `RichText` composable (`RichTextRemoteImages.AUTOMATIC`, `ON_CLICK`, `NEVER`), and `localImages` beside it; a held image's placeholder says "Tap to load from ...".
 
 ## Links
 

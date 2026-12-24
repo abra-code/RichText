@@ -20,7 +20,8 @@ runs in a browser and in Node, and uses only the JavaScript standard library.
   `src/rendering/RichTextImages.js`: `createImageMaker({ remoteImages })`, a `makeImage` for `renderDocument` that
   shows images at their natural size, scaled down only to the column (320 in a table cell), holds remote images
   under "onClick" (a button naming the host) or "never", and shows the placeholders while an image loads or after it
-  fails. Every image is fetched with no referrer.
+  fails. `localImages(address)` in its options says the same of each `file:` image, which loads at once without it.
+  Every image is fetched with no referrer.
 - `src/rendering/RichTextSyntaxTokenizer.js`: the syntax colors of fenced code blocks (keywords, strings, numbers,
   comments) by the language of the block, a port of `RichTextSyntaxTokenizer.swift`. The renderer colors every code
   block with a language unless `syntaxHighlighting: false` is passed; a block with no language stays plain.

@@ -87,6 +87,9 @@ import androidx.compose.ui.text.PlaceholderVerticalAlign
  * should not be able to make this device send a request - a model or an agent - since an image URL can carry data
  * out.
  *
+ * [localImages] is asked when to load each local (`file:`) image. Without it they load at once: showing a file sends
+ * nothing anywhere. A host uses it for Markdown whose writer should not choose which files are shown.
+ *
  * A tap on a link opens it through [androidx.compose.ui.platform.LocalUriHandler], so a host decides what opens by
  * providing its own handler. With [linksEnabled] false, as for a disabled view, links keep their look and are no
  * links: nothing to tap.
@@ -101,6 +104,7 @@ fun RichText(
     find: RichTextFindController? = null,
     remoteImages: RichTextRemoteImages = RichTextRemoteImages.AUTOMATIC,
     linksEnabled: Boolean = true,
+    localImages: ((url: String) -> RichTextRemoteImages)? = null,
 ) {
     val colors = rememberRichTextColors()
     val bodySize = theme.baseFontSize?.sp ?: 16.sp
@@ -118,8 +122,8 @@ fun RichText(
     LaunchedEffect(effective?.currentRange, report) {
         if (effective?.currentRange == null) report?.invoke(null)
     }
-    val scope = remember(theme, colors, bodySize, layout, effective, report, remoteImages, linksEnabled) {
-        RichTextScope(theme, colors, bodySize, layout, effective, report, remoteImages, linksEnabled)
+    val scope = remember(theme, colors, bodySize, layout, effective, report, remoteImages, linksEnabled, localImages) {
+        RichTextScope(theme, colors, bodySize, layout, effective, report, remoteImages, linksEnabled, localImages)
     }
     SelectionContainer(modifier) {
         Column(
@@ -140,8 +144,8 @@ fun RichText(
  * case) only re-parse when the text actually changes; the parser's totality makes re-parsing partial input safe.
  * [baseUrl] is the document's own location, for Markdown read from a file or a web page: relative image paths
  * (`img/a.png`) resolve against it (see [resolvingImageUrls]); without it they cannot load. It must be a URL
- * string, such as `Uri.fromFile(file).toString()`. [remoteImages] and [linksEnabled] are as in the document
- * overload.
+ * string, such as `Uri.fromFile(file).toString()`. [remoteImages], [linksEnabled] and [localImages] are as in the
+ * document overload.
  */
 @Composable
 fun RichText(
@@ -154,12 +158,13 @@ fun RichText(
     baseUrl: String? = null,
     remoteImages: RichTextRemoteImages = RichTextRemoteImages.AUTOMATIC,
     linksEnabled: Boolean = true,
+    localImages: ((url: String) -> RichTextRemoteImages)? = null,
 ) {
     val document = remember(markdown, baseUrl) {
         val parsed = RichTextDocument.parse(markdown)
         if (baseUrl != null) parsed.resolvingImageUrls(baseUrl) else parsed
     }
-    RichText(document, theme, modifier, highlights, onCurrentMatchBounds, find, remoteImages, linksEnabled)
+    RichText(document, theme, modifier, highlights, onCurrentMatchBounds, find, remoteImages, linksEnabled, localImages)
 }
 
 // Immutable render context threaded through the block composables (Compose-resolved theme + colors + body size),
@@ -174,7 +179,15 @@ internal class RichTextScope(
     val onCurrentMatchBounds: ((Rect?) -> Unit)?,
     val remoteImages: RichTextRemoteImages,
     val linksEnabled: Boolean,
+    val localImages: ((url: String) -> RichTextRemoteImages)?,
 ) {
+    /** When the image loads. */
+    fun imageMode(url: String): RichTextRemoteImages = when {
+        RichTextURLPolicy.isRemoteImage(url) -> remoteImages
+        RichTextURLPolicy.isLocalImage(url) -> localImages?.invoke(url) ?: RichTextRemoteImages.AUTOMATIC
+        else -> RichTextRemoteImages.AUTOMATIC
+    }
+
     /** The highlights of segment [index], local to it; null when nothing lights it. */
     fun local(index: Int): RichTextLocalHighlights? = layout.localHighlights(index, highlights)
 }
@@ -496,7 +509,7 @@ private fun rememberInlineImageContent(
     val density = LocalDensity.current
     // Memoized on the (stable, already-memoized) image list so the reserved-size computation - which reads the
     // cached pixel size (a disk stat on a cold cache) - runs once per content change, not every recomposition.
-    return remember(images, scope.colors, density, scope.remoteImages) {
+    return remember(images, scope.colors, density, scope.remoteImages, scope.localImages, scope.linksEnabled) {
         images.associate { ref ->
             val allowed = RichTextURLPolicy.allowsImage(ref.url)
             val pixel = if (allowed) ImageStore.shared(context).cachedPixelSize(ref.url) else null
@@ -521,9 +534,9 @@ private fun BlockImageView(image: RichTextInline.Image, scope: RichTextScope) {
 }
 
 // An image, block or inline: the picture; an "(unavailable)" placeholder for a scheme that is not allow-listed
-// (javascript:, a relative path), never fetched; or, for a remote image [scope.remoteImages] holds, a placeholder
-// naming its host - which a tap loads under ON_CLICK. An image already in the memory cache shows in every mode,
-// since showing cached bytes sends nothing (as on Apple platforms).
+// (javascript:, a relative path), never fetched; or, for an image that is held ([RichTextScope.imageMode]), a
+// placeholder naming its host - which a tap loads under ON_CLICK, but not in a disabled view. An image already in the
+// memory cache shows in every mode, since showing cached bytes sends nothing (as on Apple platforms).
 @Composable
 private fun ImageContent(url: String, alt: String, scope: RichTextScope, modifier: Modifier) {
     if (!RichTextURLPolicy.allowsImage(url)) {
@@ -533,19 +546,24 @@ private fun ImageContent(url: String, alt: String, scope: RichTextScope, modifie
     val context = LocalContext.current
     // A tap approves the image under ON_CLICK only; it does not outlive a switch to NEVER, as on Apple platforms.
     var approved by remember(url) { mutableStateOf(false) }
-    val held = RichTextURLPolicy.isRemoteImage(url) && (scope.remoteImages == RichTextRemoteImages.NEVER ||
-        (scope.remoteImages == RichTextRemoteImages.ON_CLICK && !approved))
+    val mode = scope.imageMode(url)
+    val held = mode == RichTextRemoteImages.NEVER || (mode == RichTextRemoteImages.ON_CLICK && !approved)
     // The cache is checked on each composition, not remembered, as Apple re-checks it on each loading pass: an
     // image that arrived after the first composition (shown under AUTOMATIC, or after a tap) stays shown after a
     // switch to ON_CLICK or NEVER. AUTOMATIC never looks.
     val hold = when {
         !held || ImageStore.shared(context).cachedOriginalBytes(url) != null -> RichTextImageHold.NONE
-        scope.remoteImages == RichTextRemoteImages.NEVER -> RichTextImageHold.OFF
+        mode == RichTextRemoteImages.NEVER -> RichTextImageHold.OFF
         else -> RichTextImageHold.AWAITING_CLICK
     }
     if (hold != RichTextImageHold.NONE) {
         val label = RichTextImagePlaceholder.label(alt, url, failed = false, hold, "Tap")
-        AltPlaceholderBox(label, scope, if (hold == RichTextImageHold.AWAITING_CLICK) modifier.clickable(onClickLabel = "Load image", role = Role.Button) { approved = true } else modifier)
+        val tappable = if (hold == RichTextImageHold.AWAITING_CLICK) {
+            modifier.clickable(enabled = scope.linksEnabled, onClickLabel = "Load image", role = Role.Button) { approved = true }
+        } else {
+            modifier
+        }
+        AltPlaceholderBox(label, scope, tappable)
         return
     }
     // Cap the display width at the Swift defaultMaxWidth (320) and the decode/cache size at 320px (an OOM guard,

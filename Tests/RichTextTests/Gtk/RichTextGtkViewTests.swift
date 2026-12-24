@@ -461,6 +461,20 @@ final class RichTextGtkViewTests: XCTestCase {
         XCTAssertEqual(slot.loaded?.pixelWidth, 9)
     }
 
+    func testTheRuleForLocalImagesIsAskedForEachOfThem() throws {
+        let markdown = "![a](file:///none/asked.png) ![b](file:///none/refused.png) ![c](https://charts.example/c.png)"
+        let view = RichTextGtkView(markdown: markdown, remoteImages: .never, localImages: { url in
+            XCTAssertTrue(url.isFileURL, "only a local image is asked about")
+            return url.lastPathComponent == "asked.png" ? .onClick : .never
+        })
+        XCTAssertEqual(view.imageSlots.map(\.hold), [.awaitingClick, .off, .off])
+        XCTAssertEqual(view.imageSlots[0].placeholderText, "a\nClick to load the local file")
+        view.imageSlots[1].placeholderClicked()
+        XCTAssertEqual(view.imageSlots[1].hold, .off)
+        view.localImages = nil   // they load at once again
+        XCTAssertEqual(view.imageSlots.map(\.hold), [.none, .none, .off])
+    }
+
     // Without the document's location a relative path names nothing: unavailable, never guessed.
     func testRelativeImageWithoutABaseIsUnavailable() throws {
         let view = RichTextGtkView(markdown: "![dot](img/dot.png)")

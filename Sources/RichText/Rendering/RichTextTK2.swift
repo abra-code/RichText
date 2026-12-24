@@ -25,8 +25,8 @@ final class TextKit2Coordinator {
     var needsHighlightReapply = false
     let matchFrames = RichTextMatchFrameReporter()
     var contentGeneration = 0
-    // The remote-image policy the current content was loaded under; a change re-runs the loading pass.
-    var remoteImages: RichTextRemoteImages = .automatic
+    // The image policy the current content was loaded under; a change re-runs the loading pass.
+    var images = RichTextImagePolicy()
     // The text view's delegate for link clicks (RichTextLinkOpener), made with the view.
     var links: RichTextLinkOpener?
     #if canImport(UIKit)
@@ -112,7 +112,7 @@ struct RichTextRepresentableTK2: NSViewRepresentable {
     let metrics: RichTextDecorationMetrics
     let widthBehavior: RichTextWidthBehavior
     let highlights: RichTextHighlights?
-    let remoteImages: RichTextRemoteImages
+    let images: RichTextImagePolicy
     let openLink: (@MainActor (URL) -> Void)?
     let revealsCurrentMatch: Bool
     let onFocusChange: (@MainActor (Bool) -> Void)?
@@ -155,7 +155,7 @@ struct RichTextRepresentableTK2: NSViewRepresentable {
             startImageLoading(textView, context.coordinator)
             context.coordinator.needsHighlightReapply = true
             context.coordinator.contentGeneration += 1
-        } else if context.coordinator.remoteImages != remoteImages {
+        } else if context.coordinator.images != images {
             startImageLoading(textView, context.coordinator)
         }
         context.coordinator.links?.attach(to: textView, open: openLink)
@@ -167,14 +167,14 @@ struct RichTextRepresentableTK2: NSViewRepresentable {
                            report: onCurrentMatchFrame)
     }
 
-    // Fetch image attachments (as remoteImages allows); when each arrives, re-apply cached images to the live
+    // Fetch image attachments (as images allows); when each arrives, re-apply cached images to the live
     // content and re-lay-out.
     private func startImageLoading(_ textView: NSTextView, _ coordinator: TextKit2Coordinator) {
         guard let content = RichTextAppKit.currentContent(of: textView) else {
             return
         }
-        coordinator.remoteImages = remoteImages
-        RichTextImageLoading.startLoading(in: content, remoteImages: remoteImages, reload: imageReloadTK2(textView))
+        coordinator.images = images
+        RichTextImageLoading.startLoading(in: content, images: images, reload: imageReloadTK2(textView))
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSTextView, context: Context) -> CGSize? {
@@ -365,7 +365,7 @@ struct RichTextRepresentableTK2: UIViewRepresentable {
     let metrics: RichTextDecorationMetrics
     let widthBehavior: RichTextWidthBehavior
     let highlights: RichTextHighlights?
-    let remoteImages: RichTextRemoteImages
+    let images: RichTextImagePolicy
     let openLink: (@MainActor (URL) -> Void)?
     let revealsCurrentMatch: Bool
     let onFocusChange: (@MainActor (Bool) -> Void)?
@@ -404,7 +404,7 @@ struct RichTextRepresentableTK2: UIViewRepresentable {
             startImageLoading(textView, context.coordinator)
             context.coordinator.needsHighlightReapply = true
             context.coordinator.contentGeneration += 1
-        } else if context.coordinator.remoteImages != remoteImages {
+        } else if context.coordinator.images != images {
             startImageLoading(textView, context.coordinator)
         }
         context.coordinator.links?.attach(to: textView, open: openLink)
@@ -423,8 +423,8 @@ struct RichTextRepresentableTK2: UIViewRepresentable {
         guard let content = RichTextUIKit.currentContent(of: textView) else {
             return
         }
-        coordinator.remoteImages = remoteImages
-        RichTextImageLoading.startLoading(in: content, remoteImages: remoteImages, reload: imageReloadTK2(textView))
+        coordinator.images = images
+        RichTextImageLoading.startLoading(in: content, images: images, reload: imageReloadTK2(textView))
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context: Context) -> CGSize? {

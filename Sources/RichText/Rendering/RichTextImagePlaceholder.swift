@@ -1,8 +1,8 @@
 // Sources/RichText/Rendering/RichTextImagePlaceholder.swift
 //
 // What an image's placeholder says before its pixels show, the same on every renderer: the alt text while
-// loading or after a failure, and for a remote image held by RichTextRemoteImages, the alt text over a line
-// naming the host a click would contact.
+// loading or after a failure, and for an image held by RichTextRemoteImages, the alt text over a line naming the
+// host a click would contact, or saying that the image is a local file.
 
 #if canImport(FoundationEssentials)
 import FoundationEssentials
@@ -14,23 +14,24 @@ import Foundation
 public enum RichTextImageHold: Equatable, Sendable {
     /// Not held: loading, failed, or about to load.
     case none
-    /// A remote image under `.onClick`: fetched when the user clicks (taps) its placeholder.
+    /// An image under `.onClick`: fetched when the user clicks (taps) its placeholder.
     case awaitingClick
-    /// A remote image under `.never`.
+    /// An image under `.never`.
     case off
 }
 
 public enum RichTextImagePlaceholder {
     /// The placeholder's text. `action` is the verb of the click that loads a held image ("Click", "Tap").
     public static func label(alt: String, url: URL?, failed: Bool, hold: RichTextImageHold, action: String) -> String {
+        let isLocal = url.map(RichTextURLPolicy.isLocalImage) ?? false
         // The host as written, percent escapes kept: a decoded host could show an escaped "/" or line break
         // and pass one domain off as another.
         let host = url?.host(percentEncoded: true) ?? "the web"
         switch hold {
         case .awaitingClick:
-            return "\(alt.isEmpty ? "Image" : alt)\n\(action) to load from \(host)"
+            return "\(alt.isEmpty ? "Image" : alt)\n\(action) to load \(isLocal ? "the local file" : "from \(host)")"
         case .off:
-            return "\(alt.isEmpty ? "Image" : alt)\nNot loaded from \(host): remote images are off"
+            return "\(alt.isEmpty ? "Image" : alt)\n\(isLocal ? "Not loaded: a local file" : "Not loaded from \(host): remote images are off")"
         case .none:
             if failed {
                 return alt.isEmpty ? "image unavailable" : "\(alt) (unavailable)"
