@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Nothing may be fetched from anywhere: a preview opens when a file is just selected, and must tell nobody. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="../../web/richtext/src/richtext.css">
+<link rel="stylesheet" href="preview.css">
+</head>
+<body class="rt-size-regular">
+<div id="page"><main id="document"></main></div>
+<script type="module" src="preview.js"></script>
+</body>
+</html>
