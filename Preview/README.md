@@ -25,6 +25,8 @@ xcodebuild -project RichTextViewer.xcodeproj -scheme RichTextViewer -destination
 
 Building the app itself, in Xcode or with `xcodebuild build` or `archive`, registers it with the system, and with it the extension. macOS then uses the extension once it is on in System Settings, General, Login Items & Extensions, Quick Look. When another app also previews Markdown, turn that one off there.
 
+`release.sh --identity NAME --notary-profile PROFILE` builds, signs, notarizes and zips the app.
+
 Quick Look lets the extension read the previewed file only, so pictures beside the file show as placeholders. The viewer app shows them.
 
 ## Linux
