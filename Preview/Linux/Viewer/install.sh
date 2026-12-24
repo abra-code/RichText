@@ -1,0 +1,100 @@
+#!/bin/bash
+#
+# Builds RichText Viewer and installs it for this user, so Files offers it under Open With for Markdown; --remove takes it out.
+# Usage: Preview/Linux/Viewer/install.sh [--remove]
+
+if [ -n "${1:-}" ] && [ "$1" != "--remove" ]; then
+    printf 'usage: %s [--remove]\n' "$0" >&2
+    exit 64
+fi
+
+package="$(CDPATH= cd "$(/usr/bin/dirname "$0")" && pwd)"
+if [ -z "$package" ] || [ ! -f "$package/Package.swift" ]; then
+    printf 'install: cannot find the viewer package beside %s\n' "$0" >&2
+    exit 1
+fi
+data="${XDG_DATA_HOME:-$HOME/.local/share}"
+programs="$HOME/.local/bin"
+program="$programs/richtext-viewer"
+entry="$data/applications/com.abracode.richtext-viewer.desktop"
+
+# Files reads the list of programs per file type from a cache; without the tool it finds the entry later by itself.
+refresh() {
+    if [ -x /usr/bin/update-desktop-database ]; then
+        /usr/bin/update-desktop-database "$data/applications"
+    fi
+}
+
+if [ "${1:-}" = "--remove" ]; then
+    /bin/rm -f "$program" "$entry"
+    status=$?
+    if [ "$status" -ne 0 ]; then
+        printf 'install: cannot remove %s and %s\n' "$program" "$entry" >&2
+        exit 1
+    fi
+    refresh
+    printf 'Removed.\n'
+    exit 0
+fi
+
+# The desktop entry runs the program by its full path, since ~/.local/bin may not be in the desktop's PATH. GLib
+# looks for that program before it expands field codes, so a path with "%" cannot work, escaped ("%%") or not.
+case "$program" in
+    *%*)
+        printf 'install: %s has a %%, which a desktop entry cannot run\n' "$program" >&2
+        exit 1
+        ;;
+esac
+# In double quotes a desktop entry wants a backslash before \ " ` and $, then every backslash doubled once more.
+quoted=""
+rest="$program"
+while [ -n "$rest" ]; do
+    char="${rest%"${rest#?}"}"
+    rest="${rest#?}"
+    case "$char" in
+        \\) quoted="$quoted\\\\\\\\" ;;
+        \" | \` | \$) quoted="$quoted\\\\$char" ;;
+        *) quoted="$quoted$char" ;;
+    esac
+done
+
+# Swift has no one place on Linux, so it comes from PATH.
+swift="$(command -v swift)"
+if [ -z "$swift" ]; then
+    printf 'install: swift is not in PATH (https://www.swift.org/install/linux/)\n' >&2
+    exit 1
+fi
+# The Swift runtime goes into the program, which then needs only GTK.
+"$swift" build --package-path "$package" -c release --static-swift-stdlib
+status=$?
+if [ "$status" -ne 0 ]; then
+    printf 'install: the build failed; it needs the GTK 4 development package (libgtk-4-dev on Debian and Ubuntu, gtk4-devel on Fedora)\n' >&2
+    exit 1
+fi
+built="$("$swift" build --package-path "$package" -c release --static-swift-stdlib --show-bin-path)"
+if [ ! -x "$built/richtext-viewer" ]; then
+    printf 'install: the built program is not in %s\n' "$built" >&2
+    exit 1
+fi
+/bin/mkdir -p "$programs" "$data/applications"
+status=$?
+if [ "$status" -ne 0 ]; then
+    printf 'install: cannot make %s and %s\n' "$programs" "$data/applications" >&2
+    exit 1
+fi
+/usr/bin/install -m 755 "$built/richtext-viewer" "$program"
+program_status=$?
+# Written line by line, not with sed, whose replacement text would take "&", "|" and "\" in the path as its own.
+while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in
+        Exec=richtext-viewer*) printf 'Exec="%s"%s\n' "$quoted" "${line#Exec=richtext-viewer}" ;;
+        *) printf '%s\n' "$line" ;;
+    esac
+done < "$package/data/com.abracode.richtext-viewer.desktop" > "$entry"
+entry_status=$?
+if [ "$program_status" -ne 0 ] || [ "$entry_status" -ne 0 ]; then
+    printf 'install: could not write %s (%d) or %s (%d)\n' "$program" "$program_status" "$entry" "$entry_status" >&2
+    exit 1
+fi
+refresh
+printf 'Installed. In Files, use Open With on a Markdown file, or run %s FILE.md\n' "$program"

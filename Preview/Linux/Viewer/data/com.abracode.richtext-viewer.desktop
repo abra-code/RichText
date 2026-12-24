@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=RichText Viewer
+Comment=Read Markdown files
+Exec=richtext-viewer %F
+Icon=text-x-generic
+Terminal=false
+Categories=Utility;Viewer;TextTools;
+MimeType=text/markdown;text/x-markdown;

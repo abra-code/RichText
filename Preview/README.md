@@ -6,7 +6,7 @@ RichText in the file manager: select a Markdown file and see it rendered, as tex
 |---|---|
 | `Apple` | RichText Viewer, a macOS app that shows Markdown files, and the Quick Look extension inside it |
 | `Web` | the page the Linux and Windows previews show, drawn by `web/richtext` |
-| `Linux` | a viewer for Sushi, the Space bar preview of GNOME Files |
+| `Linux` | a viewer for Sushi, the Space bar preview of GNOME Files, and `Linux/Viewer`, RichText Viewer as a GTK 4 app |
 
 All of them:
 
@@ -29,3 +29,5 @@ Quick Look lets the extension read the previewed file only, so pictures beside t
 ## Linux
 
 `Preview/Linux/install.sh` puts the viewer into Sushi for the current user, and `install.sh --remove` takes it out. It needs Sushi with WebKitGTK 4.1.
+
+`Preview/Linux/Viewer/install.sh` builds RichText Viewer and adds it to Open With in Files, also for the current user; `--remove` takes it out. It needs Swift and the GTK 4 development package, and draws with RichText's own GTK view. The viewer shows pictures beside the file; the preview does not.
