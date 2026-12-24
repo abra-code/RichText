@@ -44,8 +44,12 @@ runs in a browser and in Node, and uses only the JavaScript standard library.
   selects the document alone, not the page, while the focus is inside it. `src/RichTextDocumentCopy.js`:
   `attachDocumentCopy`, a copy of the whole document puts the serializer HTML on the clipboard (with the browser
   plain text), so a table keeps its borders in a paste target; a copy of part of it stays the browser's own.
-- `src/richtext.css`: the look, with the metrics of the Apple renderer at macOS sizes. The colors and the main lengths are
-  a `--rt-*` variable a page can set (see the top of the file); the defaults follow light and dark mode.
+- `src/richtext.css`: the look, with the metrics of the Apple renderer. The colors and the main lengths are a `--rt-*`
+  variable a page can set (see the top of the file); the defaults follow light and dark mode and the size class: regular
+  as on the Mac, compact as on an iPhone (its colors, heading sizes and line heights, and tables sized to their content).
+  The size class follows the screen. The class `rt-size-compact` or `rt-size-regular` on the document or an element
+  around it chooses one, whatever the screen is. A find bar outside the document follows its own ancestors, so the
+  class goes on an element around both. The body font is the page's own (17px on an iPhone, 13px on a Mac).
 
 ```js
 import { parseMarkdown } from "./src/markdown/RichTextMarkdownParser.js";
