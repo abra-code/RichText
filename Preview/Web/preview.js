@@ -44,12 +44,28 @@ function show(base64, address, isCut) {
     page.focus();
 }
 
+// Alt and a click on a link would download what it leads to, without the program around the page hearing of it.
+page.addEventListener("click", (event) => {
+    if (event.altKey && event.target.closest("a")) {
+        event.preventDefault();
+    }
+});
+
 // Sushi's window closes on "q" and Space and switches files on arrows, so its viewer has to know when keys are text.
 const typing = globalThis.webkit?.messageHandlers?.typing;
 if (typing) {
     const report = (event) => typing.postMessage(event.type === "focusin" && event.target.matches("input"));
     page.addEventListener("focusin", report);
     page.addEventListener("focusout", report);
+}
+
+// In Explorer a click does not bring the keyboard focus along, so the preview handler has to take it.
+const host = globalThis.chrome?.webview;
+if (host) {
+    // At the end as well: Explorer may take the focus back after the press.
+    for (const type of ["pointerdown", "pointerup"]) {
+        document.addEventListener(type, () => host.postMessage("clicked"));
+    }
 }
 
 globalThis.richTextPreview = Object.freeze({ show });
