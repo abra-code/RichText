@@ -1,0 +1,117 @@
+# xcodegen spec of the macOS viewer and its Quick Look extension.
+#   cd Preview/Apple && xcodegen generate
+#   xcodebuild -project RichTextViewer.xcodeproj -scheme RichTextViewer -destination 'platform=macOS' test
+
+name: RichTextViewer
+
+options:
+  createIntermediateGroups: true
+
+packages:
+  RichText:
+    path: ../..
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MACOSX_DEPLOYMENT_TARGET: "13.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    ENABLE_HARDENED_RUNTIME: "YES"
+
+targets:
+  RichTextViewer:
+    type: application
+    platform: macOS
+    sources: [App, Shared]
+    dependencies:
+      - package: RichText
+      - target: RichTextPreview
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.abracode.richtext-viewer
+        PRODUCT_NAME: RichText Viewer
+        PRODUCT_MODULE_NAME: RichTextViewer
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.utilities
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Markdown
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: &types
+              - net.daringfireball.markdown
+              - com.rstudio.rmarkdown
+              - org.quarto.qmarkdown
+              - com.abracode.markdown-variant
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: net.daringfireball.markdown
+            UTTypeDescription: Markdown
+            UTTypeConformsTo: [public.plain-text]
+            UTTypeTagSpecification: {public.filename-extension: [md, markdown]}
+          - UTTypeIdentifier: com.rstudio.rmarkdown
+            UTTypeDescription: R Markdown
+            UTTypeConformsTo: [public.plain-text]
+            UTTypeTagSpecification: {public.filename-extension: [rmd]}
+          - UTTypeIdentifier: org.quarto.qmarkdown
+            UTTypeDescription: Quarto Markdown
+            UTTypeConformsTo: [public.plain-text]
+            UTTypeTagSpecification: {public.filename-extension: [qmd]}
+          - UTTypeIdentifier: com.abracode.markdown-variant
+            UTTypeDescription: Markdown
+            UTTypeConformsTo: [public.plain-text]
+            UTTypeTagSpecification: {public.filename-extension: [mdown, mkd, mkdn, mdwn, mdtext]}
+
+  RichTextPreview:
+    type: app-extension
+    platform: macOS
+    sources: [Extension, Shared]
+    dependencies:
+      - package: RichText
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.abracode.richtext-viewer.preview
+        # Quick Look loads only a sandboxed extension. No network: a preview should tell nobody.
+        CODE_SIGN_ENTITLEMENTS: Extension/Preview.entitlements
+    info:
+      path: Extension/Info.plist
+      properties:
+        CFBundleDisplayName: RichText Markdown Preview
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.quicklook.preview
+          NSExtensionPrincipalClass: PreviewController
+          NSExtensionAttributes:
+            QLIsDataBasedPreview: false
+            QLSupportsSearchableItems: false
+            QLSupportedContentTypes: *types
+    entitlements:
+      path: Extension/Preview.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+
+  RichTextViewerTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [Tests, Shared]
+    dependencies:
+      - package: RichText
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.abracode.richtext-viewer.tests
+        GENERATE_INFOPLIST_FILE: "YES"
+
+schemes:
+  RichTextViewer:
+    build:
+      targets:
+        # Not for tests: Xcode registers an app it builds with the system, and with it the Quick Look extension.
+        RichTextViewer: [run, profile, analyze, archive]
+    test:
+      targets: [RichTextViewerTests]
