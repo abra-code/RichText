@@ -23,7 +23,7 @@ if (Test-Path $target) {
 if (Test-Path $entry) { Remove-Item -Recurse -Force $entry }
 if ($Remove) {
     # The files WebView2 keeps for the preview (at low integrity, under LocalLow) and for the viewer.
-    foreach ($data in "$(Split-Path $env:LOCALAPPDATA)\LocalLow\Abracode\MarkdownViewer Preview", "$env:LOCALAPPDATA\Abracode\MarkdownViewer") {
+    foreach ($data in "$(Split-Path $env:LOCALAPPDATA)\LocalLow\Abracode\MarkdownViewer", "$env:LOCALAPPDATA\Abracode\MarkdownViewer") {
         if (Test-Path $data) { Remove-Item -Recurse -Force $data -ErrorAction SilentlyContinue }
         if (Test-Path $data) { Write-Output "install: $data is in use. Close the viewer and Explorer's preview pane and try again."; exit 1 }
     }
