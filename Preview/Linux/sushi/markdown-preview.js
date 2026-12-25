@@ -1,8 +1,8 @@
-// Preview/Linux/sushi/richtext-markdown.js
+// Preview/Linux/sushi/markdown-preview.js
 //
 // Markdown files in Sushi, the Space bar preview of GNOME Files, drawn by RichText for the web (Preview/Web). Sushi loads
 // every script in ~/.local/share/sushi/viewers and takes its Klass for its mimeTypes; install.sh puts this one there, and
-// the page beside it in ~/.local/share/richtext-preview. It is written as Sushi's own viewers are: GTK 3 and gjs' older
+// the page beside it in ~/.local/share/markdown-preview. It is written as Sushi's own viewers are: GTK 3 and gjs' older
 // imports.
 
 const {Gio, GLib, GObject, Gtk} = imports.gi;
@@ -21,9 +21,9 @@ const Renderer = imports.ui.renderer;
 const SIZE_LIMIT = 2 * 1024 * 1024;
 // Milliseconds the loaded page has to start its scripts.
 const START_LIMIT = 5000;
-const SCHEME = 'richtext-preview';
+const SCHEME = 'markdown-preview';
 const ORIGIN = `${SCHEME}://page`;
-const FILES = GLib.build_filenamev([GLib.get_user_data_dir(), 'richtext-preview']);
+const FILES = GLib.build_filenamev([GLib.get_user_data_dir(), 'markdown-preview']);
 const CONTENT_TYPES = {html: 'text/html', css: 'text/css', js: 'text/javascript'};
 
 // Hands the page its own files, and nothing else of the disk.
@@ -60,7 +60,7 @@ var Klass = WebKit2 === undefined ? undefined : GObject.registerClass({
         fullscreen: GObject.ParamSpec.boolean('fullscreen', '', '', GObject.ParamFlags.READABLE, false),
         ready: GObject.ParamSpec.boolean('ready', '', '', GObject.ParamFlags.READABLE, false),
     },
-}, class RichTextMarkdownRenderer extends WebKit2.WebView {
+}, class MarkdownPreviewRenderer extends WebKit2.WebView {
     get ready() {
         return !!this._ready;
     }
@@ -207,7 +207,7 @@ var Klass = WebKit2 === undefined ? undefined : GObject.registerClass({
     _show(file, bytes) {
         const shown = GLib.base64_encode(bytes.subarray(0, SIZE_LIMIT));
         const values = [shown, file.get_uri(), bytes.length > SIZE_LIMIT].map(value => JSON.stringify(value)).join(', ');
-        this.evaluate_javascript(`richTextPreview.show(${values})`, -1, null, null, this._cancellable, (view, result) => {
+        this.evaluate_javascript(`markdownPreview.show(${values})`, -1, null, null, this._cancellable, (view, result) => {
             this._reporting(() => {
                 this.evaluate_javascript_finish(result);
                 this.isReady();

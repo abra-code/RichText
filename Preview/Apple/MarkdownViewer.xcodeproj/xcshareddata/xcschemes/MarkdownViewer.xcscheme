@@ -15,10 +15,10 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "8F1EDEE5019A8C78FD9906E6"
-               BuildableName = "RichTextViewer.app"
-               BlueprintName = "RichTextViewer"
-               ReferencedContainer = "container:RichTextViewer.xcodeproj">
+               BlueprintIdentifier = "C67E8A6179C1E98775DBDA09"
+               BuildableName = "MarkdownViewer.app"
+               BlueprintName = "MarkdownViewer"
+               ReferencedContainer = "container:MarkdownViewer.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -32,10 +32,10 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "FCE9DD2C867CEE6E69984BBA"
-            BuildableName = "RichTextViewerTests.xctest"
-            BlueprintName = "RichTextViewerTests"
-            ReferencedContainer = "container:RichTextViewer.xcodeproj">
+            BlueprintIdentifier = "DC766F055D01A804FED92AC0"
+            BuildableName = "MarkdownViewerTests.xctest"
+            BlueprintName = "MarkdownViewerTests"
+            ReferencedContainer = "container:MarkdownViewer.xcodeproj">
          </BuildableReference>
       </MacroExpansion>
       <Testables>
@@ -44,10 +44,10 @@
             parallelizable = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "FCE9DD2C867CEE6E69984BBA"
-               BuildableName = "RichTextViewerTests.xctest"
-               BlueprintName = "RichTextViewerTests"
-               ReferencedContainer = "container:RichTextViewer.xcodeproj">
+               BlueprintIdentifier = "DC766F055D01A804FED92AC0"
+               BuildableName = "MarkdownViewerTests.xctest"
+               BlueprintName = "MarkdownViewerTests"
+               ReferencedContainer = "container:MarkdownViewer.xcodeproj">
             </BuildableReference>
          </TestableReference>
       </Testables>
@@ -68,10 +68,10 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "8F1EDEE5019A8C78FD9906E6"
-            BuildableName = "RichTextViewer.app"
-            BlueprintName = "RichTextViewer"
-            ReferencedContainer = "container:RichTextViewer.xcodeproj">
+            BlueprintIdentifier = "C67E8A6179C1E98775DBDA09"
+            BuildableName = "MarkdownViewer.app"
+            BlueprintName = "MarkdownViewer"
+            ReferencedContainer = "container:MarkdownViewer.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -85,10 +85,10 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "8F1EDEE5019A8C78FD9906E6"
-            BuildableName = "RichTextViewer.app"
-            BlueprintName = "RichTextViewer"
-            ReferencedContainer = "container:RichTextViewer.xcodeproj">
+            BlueprintIdentifier = "C67E8A6179C1E98775DBDA09"
+            BuildableName = "MarkdownViewer.app"
+            BlueprintName = "MarkdownViewer"
+            ReferencedContainer = "container:MarkdownViewer.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>

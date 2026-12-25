@@ -4,10 +4,10 @@ RichText in the file manager: select a Markdown file and see it rendered, as tex
 
 | Folder | What it is |
 |---|---|
-| `Apple` | RichText Viewer, a macOS app that shows Markdown files, and the Quick Look extension inside it |
+| `Apple` | MarkdownViewer, a macOS app that shows Markdown files, and the Quick Look extension inside it |
 | `Web` | the page the Linux and Windows previews show, drawn by `web/richtext` |
-| `Linux` | a viewer for Sushi, the Space bar preview of GNOME Files, and `Linux/Viewer`, RichText Viewer as a GTK 4 app |
-| `Windows` | a preview handler for Explorer's preview pane, and RichText Viewer for Windows |
+| `Linux` | a viewer for Sushi, the Space bar preview of GNOME Files, and `Linux/Viewer`, MarkdownViewer as a GTK 4 app |
+| `Windows` | a preview handler for Explorer's preview pane, and MarkdownViewer for Windows |
 
 All of them:
 
@@ -20,7 +20,7 @@ All of them:
 ```
 cd Preview/Apple
 xcodegen generate   # only after a change of project.yml
-xcodebuild -project RichTextViewer.xcodeproj -scheme RichTextViewer -destination 'platform=macOS' test
+xcodebuild -project MarkdownViewer.xcodeproj -scheme MarkdownViewer -destination 'platform=macOS' test
 ```
 
 Building the app itself, in Xcode or with `xcodebuild build` or `archive`, registers it with the system, and with it the extension. macOS then uses the extension once it is on in System Settings, General, Login Items & Extensions, Quick Look. When another app also previews Markdown, turn that one off there.
@@ -33,7 +33,7 @@ Quick Look lets the extension read the previewed file only, so pictures beside t
 
 `Preview/Linux/install.sh` puts the viewer into Sushi for the current user, and `install.sh --remove` takes it out. It needs Sushi with WebKitGTK 4.1.
 
-`Preview/Linux/Viewer/install.sh` builds RichText Viewer and adds it to Open With in Files, also for the current user; `--remove` takes it out. It needs Swift and the GTK 4 development package, and draws with RichText's own GTK view. The viewer shows pictures beside the file; the preview does not.
+`Preview/Linux/Viewer/install.sh` builds MarkdownViewer and adds it to Open With in Files, also for the current user; `--remove` takes it out. It needs Swift and the GTK 4 development package, and draws with RichText's own GTK view. The viewer shows pictures beside the file; the preview does not.
 
 ## Windows
 
@@ -42,7 +42,7 @@ powershell -ExecutionPolicy Bypass -File Preview\Windows\build.ps1
 powershell -ExecutionPolicy Bypass -File Preview\Windows\install.ps1
 ```
 
-The first builds with Visual Studio's C++ tools and fetches Microsoft's WebView2 package from nuget.org once. The second installs for the current user, without an administrator, and `install.ps1 -Remove` takes everything out. In Explorer, turn on View, Show, Preview pane. RichText Viewer is under Open with.
+The first builds with Visual Studio's C++ tools and fetches Microsoft's WebView2 package from nuget.org once. The second installs for the current user, without an administrator, and `install.ps1 -Remove` takes everything out. In Explorer, turn on View, Show, Preview pane. MarkdownViewer is under Open with.
 
 - The WebView2 Runtime must be there, as it is on Windows 11.
 - Since the updates of October 2025, Explorer previews no file that carries the mark of the web, whatever the handler. For a downloaded file, choose Unblock in its Properties.

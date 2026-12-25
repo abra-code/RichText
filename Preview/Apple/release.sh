@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Builds RichText Viewer for macOS with its Quick Look extension, signs it, has Apple notarize it, and zips it.
+# Builds MarkdownViewer for macOS with its Quick Look extension, signs it, has Apple notarize it, and zips it.
 # Usage: Preview/Apple/release.sh --identity NAME [--notary-profile PROFILE] [--archive FILE.xcarchive] [--output FOLDER]
 #   --identity        a "Developer ID Application" identity in the keychain, its name or team ID; "-" signs for this Mac only
 #   --notary-profile  a profile stored with `xcrun notarytool store-credentials`; without it the app is not notarized
@@ -48,7 +48,7 @@ status=$?
 if [ "$status" -ne 0 ]; then
     fail "cannot make $output"
 fi
-work="$(/usr/bin/mktemp -d "${TMPDIR:-/tmp}/richtext-viewer.XXXXXX")"
+work="$(/usr/bin/mktemp -d "${TMPDIR:-/tmp}/markdown-viewer.XXXXXX")"
 if [ -z "$work" ]; then
     fail 'cannot make a temporary folder'
 fi
@@ -56,18 +56,18 @@ trap '/bin/rm -rf "$work"' EXIT
 
 if [ -z "$archive" ]; then
     archive="$work/viewer.xcarchive"
-    /usr/bin/xcodebuild -project "$folder/RichTextViewer.xcodeproj" -scheme RichTextViewer -configuration Release \
+    /usr/bin/xcodebuild -project "$folder/MarkdownViewer.xcodeproj" -scheme MarkdownViewer -configuration Release \
         -destination 'generic/platform=macOS' -archivePath "$archive" -derivedDataPath "$work/derived" -quiet archive
     status=$?
     if [ "$status" -ne 0 ]; then
         fail 'the build failed'
     fi
 fi
-built="$archive/Products/Applications/RichText Viewer.app"
+built="$archive/Products/Applications/MarkdownViewer.app"
 if [ ! -d "$built" ]; then
     fail "no app in $archive"
 fi
-app="$work/RichText Viewer.app"
+app="$work/MarkdownViewer.app"
 /usr/bin/ditto --noqtn "$built" "$app"
 status=$?
 if [ "$status" -ne 0 ]; then
@@ -80,7 +80,7 @@ if [ "$identity" = "-" ]; then
     timestamp="--timestamp=none"
 fi
 /usr/bin/codesign --force --options runtime "$timestamp" --sign "$identity" \
-    --entitlements "$folder/Extension/Preview.entitlements" "$app/Contents/PlugIns/RichTextPreview.appex"
+    --entitlements "$folder/Extension/Preview.entitlements" "$app/Contents/PlugIns/MarkdownPreview.appex"
 status=$?
 if [ "$status" -ne 0 ]; then
     fail 'cannot sign the extension'
@@ -101,7 +101,7 @@ status=$?
 if [ "$status" -ne 0 ] || [ -z "$version" ]; then
     fail 'the app has no version'
 fi
-zip="$output/RichText-Viewer_$version.zip"
+zip="$output/MarkdownViewer_$version.zip"
 
 make_zip() {
     /bin/rm -f "$1"

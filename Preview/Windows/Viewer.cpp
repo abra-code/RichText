@@ -1,7 +1,7 @@
 // Preview/Windows/Viewer.cpp
 //
-// RichText Viewer: a Markdown file in a window of its own, with the page the preview shows.
-// Usage: RichTextViewer [FILE]
+// MarkdownViewer: a Markdown file in a window of its own, with the page the preview shows.
+// Usage: MarkdownViewer [FILE]
 
 #include "MarkdownPage.h"
 #include <commdlg.h>
@@ -10,7 +10,7 @@
 
 namespace {
 
-constexpr wchar_t programName[] = L"RichText Viewer";
+constexpr wchar_t programName[] = L"MarkdownViewer";
 constexpr UINT openCommand = 1;
 constexpr UINT closeCommand = 2;
 
@@ -19,7 +19,7 @@ std::shared_ptr<MarkdownPage> page;
 std::wstring dataFolder() {
     PWSTR known = nullptr;
     HRESULT result = SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_DEFAULT, nullptr, &known);
-    std::wstring folder = SUCCEEDED(result) ? std::wstring(known) + L"\\Abracode\\RichText Viewer" : std::wstring();
+    std::wstring folder = SUCCEEDED(result) ? std::wstring(known) + L"\\Abracode\\MarkdownViewer" : std::wstring();
     CoTaskMemFree(known);
     return folder;
 }
@@ -144,7 +144,7 @@ int WINAPI wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE, _In_ LPWSTR, _I
     kind.hInstance = instance;
     kind.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     kind.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
-    kind.lpszClassName = L"RichTextViewer";
+    kind.lpszClassName = L"MarkdownViewer";
     RegisterClassW(&kind);
     HMENU fileMenu = CreatePopupMenu();
     AppendMenuW(fileMenu, MF_STRING, openCommand, L"&Open...\tCtrl+O");

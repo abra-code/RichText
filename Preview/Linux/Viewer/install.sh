@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Builds RichText Viewer and installs it for this user, so Files offers it under Open With for Markdown; --remove takes it out.
+# Builds MarkdownViewer and installs it for this user, so Files offers it under Open With for Markdown; --remove takes it out.
 # Usage: Preview/Linux/Viewer/install.sh [--remove]
 
 if [ -n "${1:-}" ] && [ "$1" != "--remove" ]; then
@@ -15,8 +15,8 @@ if [ -z "$package" ] || [ ! -f "$package/Package.swift" ]; then
 fi
 data="${XDG_DATA_HOME:-$HOME/.local/share}"
 programs="$HOME/.local/bin"
-program="$programs/richtext-viewer"
-entry="$data/applications/com.abracode.richtext-viewer.desktop"
+program="$programs/markdown-viewer"
+entry="$data/applications/com.abracode.markdown-viewer.desktop"
 
 # Files reads the list of programs per file type from a cache; without the tool it finds the entry later by itself.
 refresh() {
@@ -72,7 +72,7 @@ if [ "$status" -ne 0 ]; then
     exit 1
 fi
 built="$("$swift" build --package-path "$package" -c release --static-swift-stdlib --show-bin-path)"
-if [ ! -x "$built/richtext-viewer" ]; then
+if [ ! -x "$built/markdown-viewer" ]; then
     printf 'install: the built program is not in %s\n' "$built" >&2
     exit 1
 fi
@@ -82,15 +82,15 @@ if [ "$status" -ne 0 ]; then
     printf 'install: cannot make %s and %s\n' "$programs" "$data/applications" >&2
     exit 1
 fi
-/usr/bin/install -m 755 "$built/richtext-viewer" "$program"
+/usr/bin/install -m 755 "$built/markdown-viewer" "$program"
 program_status=$?
 # Written line by line, not with sed, whose replacement text would take "&", "|" and "\" in the path as its own.
 while IFS= read -r line || [ -n "$line" ]; do
     case "$line" in
-        Exec=richtext-viewer*) printf 'Exec="%s"%s\n' "$quoted" "${line#Exec=richtext-viewer}" ;;
+        Exec=markdown-viewer*) printf 'Exec="%s"%s\n' "$quoted" "${line#Exec=markdown-viewer}" ;;
         *) printf '%s\n' "$line" ;;
     esac
-done < "$package/data/com.abracode.richtext-viewer.desktop" > "$entry"
+done < "$package/data/com.abracode.markdown-viewer.desktop" > "$entry"
 entry_status=$?
 if [ "$program_status" -ne 0 ] || [ "$entry_status" -ne 0 ]; then
     printf 'install: could not write %s (%d) or %s (%d)\n' "$program" "$program_status" "$entry" "$entry_status" >&2

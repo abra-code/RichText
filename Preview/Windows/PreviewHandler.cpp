@@ -20,7 +20,7 @@ using Microsoft::WRL::RuntimeClassFlags;
 namespace {
 
 constexpr wchar_t handlerID[] = L"{370345AA-1809-4BB3-9B1F-F6FA574F91D8}";
-constexpr wchar_t handlerName[] = L"RichText Markdown Preview";
+constexpr wchar_t handlerName[] = L"MarkdownViewer Preview";
 // Windows' own: the program that hosts preview handlers, and the kind of shell extension a preview handler is.
 constexpr wchar_t previewHostAppID[] = L"{6d2b5079-2f0b-48dd-ab7f-97cec514d30b}";
 constexpr wchar_t previewHandlerKind[] = L"{8895b1c6-b41f-4c1c-a562-0d564250836f}";
@@ -32,7 +32,7 @@ HMODULE thisModule = nullptr;
 std::wstring dataFolder() {
     PWSTR known = nullptr;
     HRESULT result = SHGetKnownFolderPath(FOLDERID_LocalAppDataLow, KF_FLAG_DEFAULT, nullptr, &known);
-    std::wstring folder = SUCCEEDED(result) ? std::wstring(known) + L"\\Abracode\\RichText Preview" : std::wstring();
+    std::wstring folder = SUCCEEDED(result) ? std::wstring(known) + L"\\Abracode\\MarkdownViewer Preview" : std::wstring();
     CoTaskMemFree(known);
     return folder;
 }

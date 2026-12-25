@@ -42,9 +42,9 @@ $libraries = "ole32.lib oleaut32.lib runtimeobject.lib shell32.lib shlwapi.lib u
 $script = "$work\compile.cmd"
 @(
     "@call `"$variables`" $Architecture >nul",
-    "cl $common /LD /external:W0 /external:I `"$package\build\native\include`" `"$source\PreviewHandler.cpp`" /Fe`"$out\RichTextPreview.dll`" /link /DEF:`"$source\PreviewHandler.def`" /IMPLIB:`"$work\RichTextPreview.lib`" $libraries `"$package\build\native\$Architecture\WebView2LoaderStatic.lib`"",
+    "cl $common /LD /external:W0 /external:I `"$package\build\native\include`" `"$source\PreviewHandler.cpp`" /Fe`"$out\MarkdownPreview.dll`" /link /DEF:`"$source\PreviewHandler.def`" /IMPLIB:`"$work\MarkdownPreview.lib`" $libraries `"$package\build\native\$Architecture\WebView2LoaderStatic.lib`"",
     "@if errorlevel 1 exit /b 1",
-    "cl $common /external:W0 /external:I `"$package\build\native\include`" `"$source\Viewer.cpp`" /Fe`"$out\RichTextViewer.exe`" /link /SUBSYSTEM:WINDOWS $libraries `"$package\build\native\$Architecture\WebView2LoaderStatic.lib`"",
+    "cl $common /external:W0 /external:I `"$package\build\native\include`" `"$source\Viewer.cpp`" /Fe`"$out\MarkdownViewer.exe`" /link /SUBSYSTEM:WINDOWS $libraries `"$package\build\native\$Architecture\WebView2LoaderStatic.lib`"",
     "@if errorlevel 1 exit /b 1",
     "cl $common `"$source\PreviewCheck.cpp`" /Fe`"$work\PreviewCheck.exe`" /link $libraries"
 ) | Set-Content -Encoding ascii $script

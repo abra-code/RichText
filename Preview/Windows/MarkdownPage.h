@@ -22,8 +22,8 @@ using Microsoft::WRL::Callback;
 using Microsoft::WRL::ComPtr;
 
 // A name that no server has (.example is reserved), mapped to the page's folder.
-inline constexpr wchar_t pageHost[] = L"richtext-preview.example";
-inline constexpr wchar_t pageAddress[] = L"https://richtext-preview.example/Preview/Web/preview.html";
+inline constexpr wchar_t pageHost[] = L"markdown-preview.example";
+inline constexpr wchar_t pageAddress[] = L"https://markdown-preview.example/Preview/Web/preview.html";
 
 // The folder "page" beside a program or DLL.
 inline std::wstring modulePath(HMODULE module) {
@@ -486,7 +486,7 @@ private:
             return;
         }
         // Base64 needs no quoting. The page may read no other file, so it gets no address for images beside this one.
-        std::wstring script = L"richTextPreview.show(\"" + base64(file.bytes) + L"\", \"\", " + (file.isCut ? L"true" : L"false") + L")";
+        std::wstring script = L"markdownPreview.show(\"" + base64(file.bytes) + L"\", \"\", " + (file.isCut ? L"true" : L"false") + L")";
         file = {};
         isShown = true;
         view->ExecuteScript(script.c_str(), nullptr);

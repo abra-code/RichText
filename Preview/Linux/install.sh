@@ -10,8 +10,8 @@ fi
 
 repo="$(CDPATH= cd "$(/usr/bin/dirname "$0")/../.." && pwd)"
 data="${XDG_DATA_HOME:-$HOME/.local/share}"
-viewer="$data/sushi/viewers/richtext-markdown.js"
-page="$data/richtext-preview"
+viewer="$data/sushi/viewers/markdown-preview.js"
+page="$data/markdown-preview"
 if [ "${1:-}" != "--remove" ] && [ ! -f "$repo/Preview/Web/preview.html" ]; then
     printf 'install: cannot find %s/Preview/Web/preview.html\n' "$repo" >&2
     exit 1
@@ -40,7 +40,7 @@ fi
 page_status=$?
 /bin/cp -R "$repo/web/richtext/src" "$page/web/richtext/"
 library_status=$?
-/bin/cp "$repo/Preview/Linux/sushi/richtext-markdown.js" "$viewer"
+/bin/cp "$repo/Preview/Linux/sushi/markdown-preview.js" "$viewer"
 viewer_status=$?
 if [ "$page_status" -ne 0 ] || [ "$library_status" -ne 0 ] || [ "$viewer_status" -ne 0 ]; then
     printf 'install: a file could not be copied (page %d, RichText %d, viewer %d)\n' "$page_status" "$library_status" "$viewer_status" >&2

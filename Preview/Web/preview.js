@@ -1,5 +1,5 @@
 // The preview page: one Markdown file drawn by RichText for the web, with its find bar. The program around the page waits
-// for the title, calls richTextPreview.show, and opens the links itself: a click on one is a navigation, which the program stops.
+// for the title, calls markdownPreview.show, and opens the links itself: a click on one is a navigation, which the program stops.
 
 import { attachDocumentCopy } from "../../web/richtext/src/RichTextDocumentCopy.js";
 import { attachSelectAllKey } from "../../web/richtext/src/RichTextSelectAll.js";
@@ -68,6 +68,6 @@ if (host) {
     }
 }
 
-globalThis.richTextPreview = Object.freeze({ show });
+globalThis.markdownPreview = Object.freeze({ show });
 // The page has loaded before its scripts have run, so the program waits for this title.
 document.title = "Markdown";

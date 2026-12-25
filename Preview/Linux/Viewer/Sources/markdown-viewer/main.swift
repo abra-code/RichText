@@ -1,4 +1,4 @@
-// Preview/Linux/Viewer/Sources/richtext-viewer/main.swift
+// Preview/Linux/Viewer/Sources/markdown-viewer/main.swift
 //
 // Markdown files, one window each: the document in RichText's GTK view, with its find bar. Images on this computer show;
 // images on the web do not load, since opening a file should tell nobody.
@@ -7,8 +7,8 @@ import CViewerGtk
 import Foundation
 import RichText
 
-let applicationID = "com.abracode.richtext-viewer"
-let programName = "RichText Viewer"
+let applicationID = "com.abracode.markdown-viewer"
+let programName = "MarkdownViewer"
 
 // MARK: - GTK helpers
 
@@ -242,7 +242,7 @@ func chooseFile() {
         guard let dialog, let file = gtk_file_dialog_open_finish(OpaquePointer(dialog), result, &error) else {
             // Closing the dialog without a file is an error too, and nothing to report.
             if let error, g_error_matches(error, gtk_dialog_error_quark(), Int32(GTK_DIALOG_ERROR_DISMISSED.rawValue)) == 0 {
-                FileHandle.standardError.write(Data("richtext-viewer: no file dialog: \(String(cString: error.pointee.message))\n".utf8))
+                FileHandle.standardError.write(Data("markdown-viewer: no file dialog: \(String(cString: error.pointee.message))\n".utf8))
             }
             g_clear_error(&error)
             return

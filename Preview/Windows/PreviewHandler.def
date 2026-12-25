@@ -1,4 +1,4 @@
-LIBRARY RichTextPreview
+LIBRARY MarkdownPreview
 EXPORTS
     DllGetClassObject PRIVATE
     DllCanUnloadNow PRIVATE

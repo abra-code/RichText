@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=RichText Viewer
+Name=MarkdownViewer
 Comment=Read Markdown files
-Exec=richtext-viewer %F
+Exec=markdown-viewer %F
 Icon=text-x-generic
 Terminal=false
 Categories=Utility;Viewer;TextTools;
