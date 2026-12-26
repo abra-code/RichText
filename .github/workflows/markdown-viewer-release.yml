@@ -1,0 +1,220 @@
+# MarkdownViewer Release: builds the Linux and Windows packages of MarkdownViewer (Preview/), started by hand (Actions,
+# MarkdownViewer Release, Run workflow). The macOS app is signed and notarized on a Mac, with Preview/Apple/release.sh.
+#   Linux, x86_64 and aarch64: MarkdownViewer-<version>-linux-<arch>.tar.gz (Preview/Linux/package.sh)
+#   Windows, x64 and arm64: MarkdownViewer-<version>-windows-<arch>.zip (Preview/Windows/package.ps1), not code-signed
+# Each package is installed and removed once. All of them are kept with a SHA256SUMS file as an artifact of the run.
+# "attach" uploads them to the GitHub release of the tag, which must exist, and replaces files of the same name.
+
+name: MarkdownViewer Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Tag to build, such as MarkdownViewer-0.1.0, or a branch for a trial'
+        required: true
+        type: string
+      attach:
+        description: 'Upload to the GitHub release of the tag'
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Read the ref
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+      commit: ${{ steps.read.outputs.commit }}
+    steps:
+      # Actions are named by commit, which cannot be moved as a tag can; the comment names its release.
+      # The other jobs check out the commit read here, so all of them build the same.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Read the version and the commit
+        id: read
+        shell: bash --noprofile --norc {0}
+        env:
+          REF: ${{ inputs.ref }}
+          ATTACH: ${{ inputs.attach }}
+        run: |
+          version="$(/usr/bin/sed -n 's/^ *MARKETING_VERSION: "\([0-9][0-9.]*\)"$/\1/p' Preview/Apple/project.yml)"
+          commit="$(/usr/bin/git rev-parse HEAD)"
+          if [ -z "$version" ] || [ -z "$commit" ]; then
+            echo "::error::cannot read the version ('$version') or the commit ('$commit')"
+            exit 1
+          fi
+          /usr/bin/git show-ref --verify --quiet "refs/tags/$REF"
+          tagged=$?
+          if [ "$tagged" -eq 0 ] && [ "$REF" != "MarkdownViewer-$version" ]; then
+            echo "::error::the tag $REF does not match the version in Preview/Apple/project.yml (expected MarkdownViewer-$version)"
+            exit 1
+          fi
+          if [ "$tagged" -ne 0 ] && [ "$ATTACH" = true ]; then
+            echo "::error::$REF is not a tag: only a tag's files can be attached to a release"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
+  linux:
+    name: Linux (${{ matrix.arch }})
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    # Debian 13, the oldest system the package supports: a program needs at least the C library it was linked with.
+    container: swift:6.4.4-trixie@sha256:3c0599b4618b541167e27ac00aa9ad3de38e5354d272d8f32db130606ec31064
+    timeout-minutes: 60
+    defaults:
+      run:
+        # Without -e: every command's status is checked where it runs (|| exit 1).
+        shell: bash --noprofile --norc {0}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.commit }}
+          persist-credentials: false
+
+      - name: Install the GTK development packages
+        run: |
+          apt-get -q -y -o Dpkg::Use-Pty=0 update || exit 1
+          DEBIAN_FRONTEND=noninteractive apt-get -q -y -o Dpkg::Use-Pty=0 install --no-install-recommends libgtk-4-dev libsoup-3.0-dev pkg-config || exit 1
+
+      - name: Build and pack
+        run: Preview/Linux/package.sh "$RUNNER_TEMP/dist"
+
+      - name: Install and remove the package
+        env:
+          NAME: MarkdownViewer-${{ needs.prepare.outputs.version }}-linux-${{ matrix.arch }}
+        run: |
+          export HOME="$RUNNER_TEMP/home"
+          unset XDG_DATA_HOME
+          /bin/mkdir -p "$HOME" || exit 1
+          /bin/tar -xzf "$RUNNER_TEMP/dist/$NAME.tar.gz" -C "$RUNNER_TEMP" || exit 1
+          "$RUNNER_TEMP/$NAME/install.sh" || exit 1
+          for file in .local/bin/markdown-viewer .local/share/applications/com.abracode.markdown-viewer.desktop .local/share/sushi/viewers/markdown-preview.js .local/share/markdown-preview/Preview/Web/preview.html; do
+            if [ ! -f "$HOME/$file" ]; then
+              echo "::error::the installer made no $file"
+              exit 1
+            fi
+          done
+          "$RUNNER_TEMP/$NAME/install.sh" --remove || exit 1
+          left="$(/usr/bin/find "$HOME/.local" -name '*markdown*')"
+          if [ -n "$left" ]; then
+            echo "::error::--remove left $left"
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: part-linux-${{ matrix.arch }}
+          path: ${{ runner.temp }}/dist
+          if-no-files-found: error
+
+  windows:
+    name: Windows (${{ matrix.arch }})
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-2025
+          - arch: arm64
+            runner: windows-11-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Keep line endings
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.commit }}
+          persist-credentials: false
+
+      - name: Build and pack
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File Preview/Windows/package.ps1 -Architecture ${{ matrix.arch }} -Output "$env:RUNNER_TEMP\dist"
+          exit $LASTEXITCODE
+
+      - name: Install and remove the package
+        env:
+          NAME: MarkdownViewer-${{ needs.prepare.outputs.version }}-windows-${{ matrix.arch }}
+        run: |
+          Expand-Archive "$env:RUNNER_TEMP\dist\$env:NAME.zip" $env:RUNNER_TEMP
+          $installer = "$env:RUNNER_TEMP\$env:NAME\install.ps1"
+          $installed = "$env:LOCALAPPDATA\Programs\MarkdownViewer"
+          $handler = "HKCU:\Software\Classes\.md\shellex\{8895b1c6-b41f-4c1c-a562-0d564250836f}"
+          powershell -NoProfile -ExecutionPolicy Bypass -File $installer
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if (-not (Test-Path "$installed\MarkdownViewer.exe") -or -not (Test-Path $handler)) { Write-Output "::error::the installer did not install or register the preview"; exit 1 }
+          powershell -NoProfile -ExecutionPolicy Bypass -File $installer -Remove
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if ((Test-Path $installed) -or (Test-Path $handler)) { Write-Output "::error::-Remove left files or the registration"; exit 1 }
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: part-windows-${{ matrix.arch }}
+          path: ${{ runner.temp }}/dist
+          if-no-files-found: error
+
+  collect:
+    name: Collect${{ inputs.attach && ' and attach' || '' }}
+    needs: [prepare, linux, windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash --noprofile --norc {0}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: part-*
+          merge-multiple: true
+          path: release
+
+      - name: Write SHA256SUMS
+        run: |
+          cd release || exit 1
+          # Made outside the folder, or it would list itself.
+          /usr/bin/sha256sum MarkdownViewer-* > "$RUNNER_TEMP/SHA256SUMS" || exit 1
+          /bin/mv "$RUNNER_TEMP/SHA256SUMS" . || exit 1
+          /bin/cat SHA256SUMS
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: MarkdownViewer-${{ needs.prepare.outputs.version }}
+          path: release
+          if-no-files-found: error
+
+      - name: Attach to the GitHub release
+        if: ${{ inputs.attach }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.ref }}
+        run: /usr/bin/gh release upload "$TAG" release/* --clobber -R "$GITHUB_REPOSITORY"

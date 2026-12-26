@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=MarkdownViewer
+Comment=Read Markdown files
+Exec=markdown-viewer %F
+Icon=text-x-generic
+Terminal=false
+Categories=Utility;Viewer;TextTools;
+MimeType=text/markdown;text/x-markdown;

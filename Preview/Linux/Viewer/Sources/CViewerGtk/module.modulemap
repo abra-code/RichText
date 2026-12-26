@@ -1,0 +1,4 @@
+module CViewerGtk [system] {
+    header "CViewerGtk.h"
+    export *
+}

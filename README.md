@@ -155,3 +155,4 @@ then asserts *"text container must already have a layout manager."* `RichText` k
 - `Sources/RichText/Gtk/` - the Linux renderer, find, clipboard and the Linux find engine.
 - `Sources/RichText/Windows/` - the Windows find engine and the text it searches.
 - `Demo/` - a multiplatform demo app (xcodegen); `Demo/Linux` is the GTK demo (a SwiftPM package).
+- `Preview/` - Markdown previews for Quick Look, GNOME Files and Windows Explorer, and viewer apps ([Preview/README.md](Preview/README.md)); not part of the library.
