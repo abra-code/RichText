@@ -33,7 +33,7 @@ Quick Look lets the extension read the previewed file only, so pictures beside t
 
 `Preview/Linux/install.sh` puts the viewer into Sushi for the current user, and `install.sh --remove` takes it out. It needs Sushi with WebKitGTK 4.1.
 
-`Preview/Linux/Viewer/install.sh` builds MarkdownViewer and adds it to Open With in Files, also for the current user; `--remove` takes it out. It needs Swift and the GTK 4 development package, and draws with RichText's own GTK view. The viewer shows pictures beside the file; the preview does not.
+`Preview/Linux/Viewer/install.sh` builds MarkdownViewer and adds it to Open With in Files, also for the current user; `--remove` takes it out. It needs Swift and the development packages of GTK 4 and libsoup 3, and draws with RichText's own GTK view. The viewer shows pictures beside the file; the preview does not.
 
 ## Windows
 
@@ -49,3 +49,13 @@ The first builds with Visual Studio's C++ tools and fetches Microsoft's WebView2
 - One handler previews a kind of file. If PowerToys previews Markdown, turn that off in its settings, under File Explorer add-ons.
 - Explorer hands over the file's contents without its place, so pictures beside the file show as placeholders. In this version the viewer shows placeholders too.
 - In the preview pane, the find field takes no text from an input method, such as those for Chinese and Japanese. The viewer's does.
+
+## Releases
+
+The version is `MARKETING_VERSION` in `Apple/project.yml`, for all three systems. After a change of it, run `xcodegen generate`.
+
+1. Tag the commit `MarkdownViewer-` and the version, such as `MarkdownViewer-0.1.0`, and make a GitHub release of the tag, a draft if it is not to be seen yet. The plain version tags belong to the RichText library.
+2. In Actions, run MarkdownViewer Release with the tag and "attach". It makes the Linux and Windows packages, for Intel and Arm, and adds them to the release. Run it with a branch and without "attach" for a trial.
+3. On a Mac, run `Apple/release.sh` as above, and add its zip to the release by hand. `SHA256SUMS` lists the Linux and Windows packages only.
+
+`Linux/package.sh` and `Windows/package.ps1` make the packages. They run by hand too.

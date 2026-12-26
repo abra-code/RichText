@@ -1,6 +1,7 @@
 #!/bin/bash
 #
 # Builds MarkdownViewer and installs it for this user, so Files offers it under Open With for Markdown; --remove takes it out.
+# In a release package the built program lies beside this script and is used as it is.
 # Usage: Preview/Linux/Viewer/install.sh [--remove]
 
 if [ -n "${1:-}" ] && [ "$1" != "--remove" ]; then
@@ -9,8 +10,8 @@ if [ -n "${1:-}" ] && [ "$1" != "--remove" ]; then
 fi
 
 package="$(CDPATH= cd "$(/usr/bin/dirname "$0")" && pwd)"
-if [ -z "$package" ] || [ ! -f "$package/Package.swift" ]; then
-    printf 'install: cannot find the viewer package beside %s\n' "$0" >&2
+if [ -z "$package" ] || [ ! -f "$package/data/com.abracode.markdown-viewer.desktop" ]; then
+    printf 'install: cannot find the viewer beside %s\n' "$0" >&2
     exit 1
 fi
 data="${XDG_DATA_HOME:-$HOME/.local/share}"
@@ -58,23 +59,36 @@ while [ -n "$rest" ]; do
     esac
 done
 
-# Swift has no one place on Linux, so it comes from PATH.
-swift="$(command -v swift)"
-if [ -z "$swift" ]; then
-    printf 'install: swift is not in PATH (https://www.swift.org/install/linux/)\n' >&2
-    exit 1
-fi
-# The Swift runtime goes into the program, which then needs only GTK.
-"$swift" build --package-path "$package" -c release --static-swift-stdlib
-status=$?
-if [ "$status" -ne 0 ]; then
-    printf 'install: the build failed; it needs the GTK 4 development package (libgtk-4-dev on Debian and Ubuntu, gtk4-devel on Fedora)\n' >&2
-    exit 1
-fi
-built="$("$swift" build --package-path "$package" -c release --static-swift-stdlib --show-bin-path)"
-if [ ! -x "$built/markdown-viewer" ]; then
-    printf 'install: the built program is not in %s\n' "$built" >&2
-    exit 1
+built="$package/markdown-viewer"
+if [ -f "$built" ]; then
+    # Of a program for another kind of processor ldd says that it is none.
+    libraries="$(/usr/bin/ldd "$built" 2>&1)"
+    status=$?
+    missing="$(printf '%s\n' "$libraries" | /usr/bin/grep 'not found')"
+    if [ "$status" -ne 0 ] || [ -n "$missing" ]; then
+        printf 'install: %s does not run on this system; it needs GTK 4 and libsoup 3 (see README.txt):\n%s\n' "$built" "${missing:-$libraries}" >&2
+        exit 1
+    fi
+else
+    # Swift has no one place on Linux, so it comes from PATH.
+    swift="$(command -v swift)"
+    if [ -z "$swift" ]; then
+        printf 'install: swift is not in PATH (https://www.swift.org/install/linux/)\n' >&2
+        exit 1
+    fi
+    # The Swift runtime goes into the program, which then needs only GTK and libsoup.
+    "$swift" build --package-path "$package" -c release --static-swift-stdlib
+    status=$?
+    if [ "$status" -ne 0 ]; then
+        printf 'install: the build failed; it needs the development packages of GTK 4 and libsoup 3 (libgtk-4-dev and libsoup-3.0-dev on Debian and Ubuntu, gtk4-devel and libsoup3-devel on Fedora)\n' >&2
+        exit 1
+    fi
+    products="$("$swift" build --package-path "$package" -c release --static-swift-stdlib --show-bin-path)"
+    built="$products/markdown-viewer"
+    if [ ! -x "$built" ]; then
+        printf 'install: the built program is not in %s\n' "$products" >&2
+        exit 1
+    fi
 fi
 /bin/mkdir -p "$programs" "$data/applications"
 status=$?
@@ -82,7 +96,7 @@ if [ "$status" -ne 0 ]; then
     printf 'install: cannot make %s and %s\n' "$programs" "$data/applications" >&2
     exit 1
 fi
-/usr/bin/install -m 755 "$built/markdown-viewer" "$program"
+/usr/bin/install -m 755 "$built" "$program"
 program_status=$?
 # Written line by line, not with sed, whose replacement text would take "&", "|" and "\" in the path as its own.
 while IFS= read -r line || [ -n "$line" ]; do

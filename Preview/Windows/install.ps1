@@ -4,7 +4,9 @@ param([switch]$Remove)
 
 $target = "$env:LOCALAPPDATA\Programs\MarkdownViewer"
 $library = "$target\MarkdownPreview.dll"
-$built = "$PSScriptRoot\build\out"
+# In a release package the built files lie beside this script.
+$built = "$PSScriptRoot\MarkdownViewer"
+if (-not (Test-Path $built)) { $built = "$PSScriptRoot\build\out" }
 # Explorer lists the programs registered here under Open With.
 $entry = "HKCU:\Software\Classes\Applications\MarkdownViewer.exe"
 
