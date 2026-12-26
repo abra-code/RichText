@@ -4,11 +4,26 @@
 // images on the web do not load, since opening a file should tell nobody.
 
 import CViewerGtk
-import Foundation
+// Not Foundation: it would put 30 MB of language data into the program.
+import FoundationEssentials
+import Glibc
 import RichText
 
 let applicationID = "com.abracode.markdown-viewer"
 let programName = "MarkdownViewer"
+
+/// At most `count` bytes from the beginning of a file; nil, with the reason in errno, when it cannot be read.
+func readFile(_ path: String, upTo count: Int) -> Data? {
+    guard let file = fopen(path, "rb") else {
+        return nil
+    }
+    var bytes = [UInt8](repeating: 0, count: count)
+    let length = fread(&bytes, 1, count, file)
+    let failure = ferror(file) != 0 ? errno : 0
+    fclose(file)
+    errno = failure
+    return failure == 0 ? Data(bytes[..<length]) : nil
+}
 
 // MARK: - GTK helpers
 
@@ -44,7 +59,7 @@ func connect(_ instance: UnsafeMutableRawPointer, _ signal: String, _ run: @esca
 
 /// A path with "~" for the home folder.
 func shortened(_ path: String) -> String {
-    let home = NSHomeDirectory()
+    let home = String(cString: g_get_home_dir())
     return path == home || path.hasPrefix(home + "/") ? "~" + path.dropFirst(home.count) : path
 }
 
@@ -142,13 +157,13 @@ final class ViewerWindow {
     }
 
     func show(_ url: URL) {
-        let file: MarkdownFile
-        do {
-            file = try MarkdownFile(contentsOf: url)
-        } catch {
-            cannotOpen(url.lastPathComponent, error.localizedDescription)
+        // One more byte than is shown tells whether there is more.
+        guard let data = readFile(url.path, upTo: MarkdownFile.sizeLimit + 1) else {
+            let reason = String(cString: strerror(errno))
+            cannotOpen(url.lastPathComponent, reason)
             return
         }
+        let file = MarkdownFile(data: data)
         clear()
         // In init: the view starts its images as it is made, so a policy set afterwards comes too late for them.
         let view = RichTextGtkView(document: file.document(at: url), remoteImages: .never, localImages: { _ in .automatic })
@@ -242,7 +257,8 @@ func chooseFile() {
         guard let dialog, let file = gtk_file_dialog_open_finish(OpaquePointer(dialog), result, &error) else {
             // Closing the dialog without a file is an error too, and nothing to report.
             if let error, g_error_matches(error, gtk_dialog_error_quark(), Int32(GTK_DIALOG_ERROR_DISMISSED.rawValue)) == 0 {
-                FileHandle.standardError.write(Data("markdown-viewer: no file dialog: \(String(cString: error.pointee.message))\n".utf8))
+                let message = "markdown-viewer: no file dialog: \(String(cString: error.pointee.message))\n"
+                write(STDERR_FILENO, message, message.utf8.count)
             }
             g_clear_error(&error)
             return

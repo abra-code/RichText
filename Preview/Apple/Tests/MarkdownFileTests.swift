@@ -13,6 +13,10 @@ final class MarkdownFileTests: XCTestCase {
         XCTAssertEqual(file([0xFE, 0xFF, 0, 0x23, 0, 0x20, 0x01, 0x7C]).text, "# \u{17C}")
         XCTAssertEqual(file([0x63, 0x61, 0x66, 0xE9]).text, "caf\u{E9}")
         XCTAssertEqual(file([]).text, "")
+        // Every byte Windows-1252 defines, as Foundation reads it.
+        let defined = (0x01...0xFF).filter { ![0x81, 0x8D, 0x8F, 0x90, 0x9D].contains($0) }.map { UInt8($0) }
+        XCTAssertEqual(file(defined).text, String(data: Data(defined), encoding: .windowsCP1252))
+        XCTAssertEqual(file([0x81, 0xE9]).text, "\u{81}\u{E9}")
     }
 
     func testALargeFileIsCutAtALineEnd() {
