@@ -26,12 +26,18 @@ public enum RichTextImagePlaceholder {
         let isLocal = url.map(RichTextURLPolicy.isLocalImage) ?? false
         // The host as written, percent escapes kept: a decoded host could show an escaped "/" or line break
         // and pass one domain off as another.
-        let host = url?.host(percentEncoded: true) ?? "the web"
+        // A file on another computer can be named without a host (file:////server/share/a.png).
+        let named = url?.host(percentEncoded: true) ?? ""
+        let isFile = url?.scheme?.lowercased() == "file"
+        let host = !named.isEmpty ? named : isFile ? "another computer" : "the web"
         switch hold {
         case .awaitingClick:
             return "\(alt.isEmpty ? "Image" : alt)\n\(action) to load \(isLocal ? "the local file" : "from \(host)")"
         case .off:
-            return "\(alt.isEmpty ? "Image" : alt)\n\(isLocal ? "Not loaded: a local file" : "Not loaded from \(host): remote images are off")"
+            // A file can be refused by the host's own rule while remote images are on.
+            let reason = isLocal ? "Not loaded: a local file" : isFile ? "Not loaded: a file on \(host)"
+                : "Not loaded from \(host): remote images are off"
+            return "\(alt.isEmpty ? "Image" : alt)\n\(reason)"
         case .none:
             if failed {
                 return alt.isEmpty ? "image unavailable" : "\(alt) (unavailable)"
