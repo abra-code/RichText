@@ -31,7 +31,7 @@ Quick Look lets the extension read the previewed file only, so pictures beside t
 
 ## Linux
 
-`Preview/Linux/install.sh` puts the viewer into Sushi for the current user, and `install.sh --remove` takes it out. It needs Sushi with WebKitGTK 4.1.
+`Preview/Linux/install.sh` puts the viewer into Sushi for the current user, and `install.sh --remove` takes it out. Sushi up to 50 needs WebKitGTK 4.1 for it, and Sushi 51 or later WebKitGTK 6.0; `Preview/Linux/sushi` has a viewer for each.
 
 `Preview/Linux/Viewer/install.sh` builds MarkdownViewer and adds it to Open With in Files, also for the current user; `--remove` takes it out. It needs Swift and the development packages of GTK 4 and libsoup 3, and draws with RichText's own GTK view. The viewer shows pictures beside the file; the preview does not.
 

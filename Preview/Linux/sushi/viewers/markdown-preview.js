@@ -1,9 +1,9 @@
-// Preview/Linux/sushi/markdown-preview.js
+// Preview/Linux/sushi/viewers/markdown-preview.js
 //
-// Markdown files in Sushi, the Space bar preview of GNOME Files, drawn by RichText for the web (Preview/Web). Sushi loads
-// every script in ~/.local/share/sushi/viewers and takes its Klass for its mimeTypes; install.sh puts this one there, and
-// the page beside it in ~/.local/share/markdown-preview. It is written as Sushi's own viewers are: GTK 3 and gjs' older
-// imports.
+// Markdown files in Sushi up to 50, the Space bar preview of GNOME Files, drawn by RichText for the web (Preview/Web);
+// ../plugins-1 has the viewer for Sushi 51 and later. Sushi loads every script in ~/.local/share/sushi/viewers and takes
+// its Klass for its mimeTypes; install.sh puts this one there, and the page beside it in ~/.local/share/markdown-preview.
+// It is written as Sushi's own viewers were then: GTK 3 and gjs' older imports.
 
 const {Gio, GLib, GObject, Gtk} = imports.gi;
 

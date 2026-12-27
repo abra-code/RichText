@@ -10,7 +10,9 @@ fi
 
 repo="$(CDPATH= cd "$(/usr/bin/dirname "$0")/../.." && pwd)"
 data="${XDG_DATA_HOME:-$HOME/.local/share}"
-viewer="$data/sushi/viewers/markdown-preview.js"
+# Sushi up to 50 loads the first, Sushi 51 and later the second. Both are installed, so an upgrade keeps the preview.
+old_viewer="sushi/viewers/markdown-preview.js"
+viewer="sushi/plugins-1/markdown-preview.js"
 page="$data/markdown-preview"
 if [ "${1:-}" != "--remove" ] && [ ! -f "$repo/Preview/Web/preview.html" ]; then
     printf 'install: cannot find %s/Preview/Web/preview.html\n' "$repo" >&2
@@ -24,13 +26,13 @@ if [ "$status" -ne 0 ]; then
     printf 'install: cannot remove %s\n' "$page" >&2
     exit 1
 fi
-/bin/rm -f "$viewer"
+/bin/rm -f "$data/$old_viewer" "$data/$viewer"
 if [ "${1:-}" = "--remove" ]; then
     printf 'Removed. Close an open preview for it to take effect.\n'
     exit 0
 fi
 
-/bin/mkdir -p "$data/sushi/viewers" "$page/Preview/Web" "$page/web/richtext"
+/bin/mkdir -p "$data/sushi/viewers" "$data/sushi/plugins-1" "$page/Preview/Web" "$page/web/richtext"
 status=$?
 if [ "$status" -ne 0 ]; then
     printf 'install: cannot make the folders in %s\n' "$data" >&2
@@ -40,10 +42,12 @@ fi
 page_status=$?
 /bin/cp -R "$repo/web/richtext/src" "$page/web/richtext/"
 library_status=$?
-/bin/cp "$repo/Preview/Linux/sushi/markdown-preview.js" "$viewer"
+/bin/cp "$repo/Preview/Linux/$old_viewer" "$data/$old_viewer"
+old_viewer_status=$?
+/bin/cp "$repo/Preview/Linux/$viewer" "$data/$viewer"
 viewer_status=$?
-if [ "$page_status" -ne 0 ] || [ "$library_status" -ne 0 ] || [ "$viewer_status" -ne 0 ]; then
-    printf 'install: a file could not be copied (page %d, RichText %d, viewer %d)\n' "$page_status" "$library_status" "$viewer_status" >&2
+if [ "$page_status" -ne 0 ] || [ "$library_status" -ne 0 ] || [ "$old_viewer_status" -ne 0 ] || [ "$viewer_status" -ne 0 ]; then
+    printf 'install: a file could not be copied (page %d, RichText %d, viewers %d and %d)\n' "$page_status" "$library_status" "$old_viewer_status" "$viewer_status" >&2
     exit 1
 fi
 printf 'Installed. In Files, select a Markdown file and press Space. Close an open preview first.\n'
