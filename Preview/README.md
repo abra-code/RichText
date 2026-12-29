@@ -8,6 +8,7 @@ RichText in the file manager: select a Markdown file and see it rendered, as tex
 | `Web` | the page the Linux and Windows previews show, drawn by `web/richtext` |
 | `Linux` | a viewer for Sushi, the Space bar preview of GNOME Files, and `Linux/Viewer`, MarkdownViewer as a GTK 4 app |
 | `Windows` | a preview handler for Explorer's preview pane, and MarkdownViewer for Windows |
+| `Icon` | MarkdownViewer's icon, made with Icon Composer, and `make_icons.py`, which makes the Linux and the Windows icon from it after a change |
 
 All of them:
 

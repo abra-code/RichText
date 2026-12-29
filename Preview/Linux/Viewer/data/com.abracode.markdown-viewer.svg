@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="face-fill" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0" stop-color="#8e65e2" />
+      <stop offset="1" stop-color="#6a35d9" />
+    </linearGradient>
+    <linearGradient id="side-fill" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0" stop-color="#3a1d77" />
+      <stop offset="1" stop-color="#3a1d77" />
+    </linearGradient>
+    <linearGradient id="layer-1-gradient-1" gradientUnits="userSpaceOnUse" x1="512" y1="351.76" x2="512" y2="672.24">
+      <stop offset="0" stop-color="#ffffff" />
+      <stop offset="1" stop-color="#e6e6e6" />
+    </linearGradient>
+    <linearGradient id="fade-2-paint" gradientUnits="userSpaceOnUse" x1="0" y1="351.76" x2="0" y2="672.24">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="1" />
+      <stop offset="0.1" stop-color="#ffffff" stop-opacity="0.995328" />
+      <stop offset="0.2" stop-color="#ffffff" stop-opacity="0.981824" />
+      <stop offset="0.3" stop-color="#ffffff" stop-opacity="0.960256" />
+      <stop offset="0.4" stop-color="#ffffff" stop-opacity="0.931392" />
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.896" />
+      <stop offset="0.6" stop-color="#ffffff" stop-opacity="0.854848" />
+      <stop offset="0.7" stop-color="#ffffff" stop-opacity="0.808704" />
+      <stop offset="0.8" stop-color="#ffffff" stop-opacity="0.758336" />
+      <stop offset="0.9" stop-color="#ffffff" stop-opacity="0.704512" />
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.648" />
+    </linearGradient>
+    <mask id="fade-2" maskUnits="userSpaceOnUse" x="-64" y="-64" width="1152" height="1152">
+      <rect x="-64" y="-64" width="1152" height="1152" fill="url(#fade-2-paint)" />
+    </mask>
+    <linearGradient id="layer-2-gradient-1" gradientUnits="userSpaceOnUse" x1="410" y1="194.437519" x2="410" y2="829.562481">
+      <stop offset="0" stop-color="#ffc233" />
+      <stop offset="1" stop-color="#e6af2e" />
+    </linearGradient>
+    <linearGradient id="fade-1-paint" gradientUnits="userSpaceOnUse" x1="0" y1="194.437519" x2="0" y2="829.562481">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="1" />
+      <stop offset="0.1" stop-color="#ffffff" stop-opacity="0.995328" />
+      <stop offset="0.2" stop-color="#ffffff" stop-opacity="0.981824" />
+      <stop offset="0.3" stop-color="#ffffff" stop-opacity="0.960256" />
+      <stop offset="0.4" stop-color="#ffffff" stop-opacity="0.931392" />
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.896" />
+      <stop offset="0.6" stop-color="#ffffff" stop-opacity="0.854848" />
+      <stop offset="0.7" stop-color="#ffffff" stop-opacity="0.808704" />
+      <stop offset="0.8" stop-color="#ffffff" stop-opacity="0.758336" />
+      <stop offset="0.9" stop-color="#ffffff" stop-opacity="0.704512" />
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.648" />
+    </linearGradient>
+    <mask id="fade-1" maskUnits="userSpaceOnUse" x="-64" y="-64" width="1152" height="1152">
+      <rect x="-64" y="-64" width="1152" height="1152" fill="url(#fade-1-paint)" />
+    </mask>
+  </defs>
+  <rect id="tile-side" x="40" y="56" width="944" height="944" rx="189" fill="url(#side-fill)" />
+  <rect id="tile-face" x="40" y="24" width="944" height="944" rx="189" fill="url(#face-fill)" />
+  <g id="layers" transform="translate(40, 24) scale(0.921875)">
+    <g id="group-2" mask="url(#fade-2)" opacity="0.999">
+      <g id="layer-1">
+        <path d="M 138 443.76 L 886 443.76 A 46 46 0 0 0 886 351.76 L 138 351.76 A 46 46 0 0 0 138 443.76 Z M 138 672.24 L 742 672.24 A 46 46 0 0 0 742 580.24 L 138 580.24 A 46 46 0 0 0 138 672.24 Z" fill="url(#layer-1-gradient-1)" />
+      </g>
+    </g>
+    <g id="group-1" mask="url(#fade-1)" opacity="0.999">
+      <g id="layer-2">
+        <path d="M 299.45 231.85 L 201.53 775.85 A 46 46 0 0 0 292.07 792.15 L 389.99 248.15 A 46 46 0 0 0 299.45 231.85 Z M 527.93 231.85 L 430.01 775.85 A 46 46 0 0 0 520.55 792.15 L 618.47 248.15 A 46 46 0 0 0 527.93 231.85 Z" fill="url(#layer-2-gradient-1)" />
+      </g>
+    </g>
+  </g>
+</svg>

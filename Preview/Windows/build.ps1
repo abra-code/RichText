@@ -44,7 +44,9 @@ $script = "$work\compile.cmd"
     "@call `"$variables`" $Architecture >nul",
     "cl $common /LD /external:W0 /external:I `"$package\build\native\include`" `"$source\PreviewHandler.cpp`" /Fe`"$out\MarkdownPreview.dll`" /link /DEF:`"$source\PreviewHandler.def`" /IMPLIB:`"$work\MarkdownPreview.lib`" $libraries `"$package\build\native\$Architecture\WebView2LoaderStatic.lib`"",
     "@if errorlevel 1 exit /b 1",
-    "cl $common /external:W0 /external:I `"$package\build\native\include`" `"$source\Viewer.cpp`" /Fe`"$out\MarkdownViewer.exe`" /link /SUBSYSTEM:WINDOWS $libraries `"$package\build\native\$Architecture\WebView2LoaderStatic.lib`"",
+    "rc /nologo /fo `"$work\Viewer.res`" `"$source\Viewer.rc`"",
+    "@if errorlevel 1 exit /b 1",
+    "cl $common /external:W0 /external:I `"$package\build\native\include`" `"$source\Viewer.cpp`" `"$work\Viewer.res`" /Fe`"$out\MarkdownViewer.exe`" /link /SUBSYSTEM:WINDOWS $libraries `"$package\build\native\$Architecture\WebView2LoaderStatic.lib`"",
     "@if errorlevel 1 exit /b 1",
     "cl $common `"$source\PreviewCheck.cpp`" /Fe`"$work\PreviewCheck.exe`" /link $libraries"
 ) | Set-Content -Encoding ascii $script

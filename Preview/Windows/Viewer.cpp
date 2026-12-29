@@ -143,6 +143,8 @@ int WINAPI wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE, _In_ LPWSTR, _I
     kind.lpfnWndProc = handleMessage;
     kind.hInstance = instance;
     kind.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    // Of Viewer.rc.
+    kind.hIcon = LoadIconW(instance, MAKEINTRESOURCEW(1));
     kind.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
     kind.lpszClassName = L"MarkdownViewer";
     RegisterClassW(&kind);

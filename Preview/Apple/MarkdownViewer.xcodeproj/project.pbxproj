@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		253AFF4F3BB4E704636DE2E6 /* MarkdownViewer.icon in Resources */ = {isa = PBXBuildFile; fileRef = 39DFD521AA95B9AA5EFB0243 /* MarkdownViewer.icon */; };
 		30D7662C673F17AF854123BD /* RichText in Frameworks */ = {isa = PBXBuildFile; productRef = E18B86B27C1FA589852083CA /* RichText */; };
 		316383B72F0C03FEC7468C0D /* MarkdownFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DE2ED7092F23F1F6A6D4F2B /* MarkdownFile.swift */; };
 		4385CB665F0157F4432DAFE1 /* ViewerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CE6BC0676D0BD4743CB408D /* ViewerApp.swift */; };
@@ -52,6 +53,7 @@
 		1FF43CC71D6561F64CDCF7C0 /* MarkdownViewer.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MarkdownViewer.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		2879F659876A9665D77847D9 /* MarkdownPageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownPageTests.swift; sourceTree = "<group>"; };
 		31AFEC07C7BEC0339647704A /* MarkdownFileTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownFileTests.swift; sourceTree = "<group>"; };
+		39DFD521AA95B9AA5EFB0243 /* MarkdownViewer.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = MarkdownViewer.icon; sourceTree = "<group>"; };
 		4DE2ED7092F23F1F6A6D4F2B /* MarkdownFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownFile.swift; sourceTree = "<group>"; };
 		6CE86C883001C208D53CE2D0 /* MarkdownViewerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MarkdownViewerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		6DF22486F6C012773E1D7205 /* PreviewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewController.swift; sourceTree = "<group>"; };
@@ -111,6 +113,15 @@
 			path = Extension;
 			sourceTree = "<group>";
 		};
+		1F1F0E85FCAE4B91DC0B9DCE /* Preview */ = {
+			isa = PBXGroup;
+			children = (
+				9831858F067BCB73EB06ED18 /* Icon */,
+			);
+			name = Preview;
+			path = ..;
+			sourceTree = "<group>";
+		};
 		261FD094574ADE617590F248 /* Tests */ = {
 			isa = PBXGroup;
 			children = (
@@ -126,6 +137,7 @@
 				B67DAB96E5AE0E185BBA2C10 /* App */,
 				1F1389B8D0C0A07AB3B2B644 /* Extension */,
 				73B84A3E0401EE73541E42FE /* Packages */,
+				1F1F0E85FCAE4B91DC0B9DCE /* Preview */,
 				B9069DCE39727C777276B9B4 /* Shared */,
 				261FD094574ADE617590F248 /* Tests */,
 				0B1739B5813B62994A3DCB3C /* Products */,
@@ -138,6 +150,14 @@
 				05B60BE5F942157564AC1E73 /* RichText */,
 			);
 			name = Packages;
+			sourceTree = "<group>";
+		};
+		9831858F067BCB73EB06ED18 /* Icon */ = {
+			isa = PBXGroup;
+			children = (
+				39DFD521AA95B9AA5EFB0243 /* MarkdownViewer.icon */,
+			);
+			path = Icon;
 			sourceTree = "<group>";
 		};
 		B67DAB96E5AE0E185BBA2C10 /* App */ = {
@@ -166,6 +186,7 @@
 			buildConfigurationList = 7CBF8BA695F97507249FF91C /* Build configuration list for PBXNativeTarget "MarkdownViewer" */;
 			buildPhases = (
 				53F951DDCE78A2F6F41D3084 /* Sources */,
+				FEB30CC7C1BDC9DA7BFBCE58 /* Resources */,
 				B9E383CC0D65AD91EBF089C4 /* Frameworks */,
 				1D4E3877C6470EBAB903A401 /* Embed Foundation Extensions */,
 			);
@@ -264,6 +285,17 @@
 		};
 /* End PBXProject section */
 
+/* Begin PBXResourcesBuildPhase section */
+		FEB30CC7C1BDC9DA7BFBCE58 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				253AFF4F3BB4E704636DE2E6 /* MarkdownViewer.icon in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		53F951DDCE78A2F6F41D3084 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -342,7 +374,7 @@
 		64672DF1EFF890A04C40232F /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = MarkdownViewer;
 				COMBINE_HIDPI_IMAGES = YES;
 				INFOPLIST_FILE = App/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -459,7 +491,7 @@
 		F18D1208D5B6E6E37B1705E1 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = MarkdownViewer;
 				COMBINE_HIDPI_IMAGES = YES;
 				INFOPLIST_FILE = App/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (

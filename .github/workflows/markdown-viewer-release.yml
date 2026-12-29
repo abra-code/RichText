@@ -111,7 +111,7 @@ jobs:
           /bin/mkdir -p "$HOME" || exit 1
           /bin/tar -xzf "$RUNNER_TEMP/dist/$NAME.tar.gz" -C "$RUNNER_TEMP" || exit 1
           "$RUNNER_TEMP/$NAME/install.sh" || exit 1
-          for file in .local/bin/markdown-viewer .local/share/applications/com.abracode.markdown-viewer.desktop .local/share/sushi/viewers/markdown-preview.js .local/share/sushi/plugins-1/markdown-preview.js .local/share/markdown-preview/Preview/Web/preview.html; do
+          for file in .local/bin/markdown-viewer .local/share/applications/com.abracode.markdown-viewer.desktop .local/share/icons/hicolor/scalable/apps/com.abracode.markdown-viewer.svg .local/share/sushi/viewers/markdown-preview.js .local/share/sushi/plugins-1/markdown-preview.js .local/share/markdown-preview/Preview/Web/preview.html; do
             if [ ! -f "$HOME/$file" ]; then
               echo "::error::the installer made no $file"
               exit 1

@@ -25,7 +25,12 @@ targets:
   MarkdownViewer:
     type: application
     platform: macOS
-    sources: [App, Shared]
+    sources:
+      - App
+      - Shared
+      - path: ../Icon/MarkdownViewer.icon
+        type: file
+        buildPhase: resources
     dependencies:
       - package: RichText
       - target: MarkdownPreview
@@ -34,6 +39,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.abracode.markdown-viewer
         PRODUCT_NAME: MarkdownViewer
         PRODUCT_MODULE_NAME: MarkdownViewer
+        ASSETCATALOG_COMPILER_APPICON_NAME: MarkdownViewer
     info:
       path: App/Info.plist
       properties:

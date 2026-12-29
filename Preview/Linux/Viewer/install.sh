@@ -18,19 +18,24 @@ data="${XDG_DATA_HOME:-$HOME/.local/share}"
 programs="$HOME/.local/bin"
 program="$programs/markdown-viewer"
 entry="$data/applications/com.abracode.markdown-viewer.desktop"
+icons="$data/icons/hicolor/scalable/apps"
+icon="$icons/com.abracode.markdown-viewer.svg"
 
 # Files reads the list of programs per file type from a cache; without the tool it finds the entry later by itself.
+# GTK and GNOME Shell trust an icon-theme.cache in hicolor while it is newer than hicolor itself, which a new file in
+# scalable/apps does not change, and they look for new icons when hicolor's time changes: hence the touch (-c: none made).
 refresh() {
     if [ -x /usr/bin/update-desktop-database ]; then
         /usr/bin/update-desktop-database "$data/applications"
     fi
+    /usr/bin/touch -c "$data/icons/hicolor"
 }
 
 if [ "${1:-}" = "--remove" ]; then
-    /bin/rm -f "$program" "$entry"
+    /bin/rm -f "$program" "$entry" "$icon"
     status=$?
     if [ "$status" -ne 0 ]; then
-        printf 'install: cannot remove %s and %s\n' "$program" "$entry" >&2
+        printf 'install: cannot remove %s, %s and %s\n' "$program" "$entry" "$icon" >&2
         exit 1
     fi
     refresh
@@ -90,14 +95,16 @@ else
         exit 1
     fi
 fi
-/bin/mkdir -p "$programs" "$data/applications"
+/bin/mkdir -p "$programs" "$data/applications" "$icons"
 status=$?
 if [ "$status" -ne 0 ]; then
-    printf 'install: cannot make %s and %s\n' "$programs" "$data/applications" >&2
+    printf 'install: cannot make %s, %s and %s\n' "$programs" "$data/applications" "$icons" >&2
     exit 1
 fi
 /usr/bin/install -m 755 "$built" "$program"
 program_status=$?
+/usr/bin/install -m 644 "$package/data/com.abracode.markdown-viewer.svg" "$icon"
+icon_status=$?
 # Written line by line, not with sed, whose replacement text would take "&", "|" and "\" in the path as its own.
 while IFS= read -r line || [ -n "$line" ]; do
     case "$line" in
@@ -106,8 +113,8 @@ while IFS= read -r line || [ -n "$line" ]; do
     esac
 done < "$package/data/com.abracode.markdown-viewer.desktop" > "$entry"
 entry_status=$?
-if [ "$program_status" -ne 0 ] || [ "$entry_status" -ne 0 ]; then
-    printf 'install: could not write %s (%d) or %s (%d)\n' "$program" "$program_status" "$entry" "$entry_status" >&2
+if [ "$program_status" -ne 0 ] || [ "$icon_status" -ne 0 ] || [ "$entry_status" -ne 0 ]; then
+    printf 'install: could not write %s (%d), %s (%d) or %s (%d)\n' "$program" "$program_status" "$icon" "$icon_status" "$entry" "$entry_status" >&2
     exit 1
 fi
 refresh
