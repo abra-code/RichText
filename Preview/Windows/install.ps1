@@ -1,5 +1,6 @@
 # Preview/Windows/install.ps1 - puts the built Markdown preview and the viewer into Explorer for the current user.
-# Usage: powershell -ExecutionPolicy Bypass -File install.ps1 [-Remove]
+# Usage: Install.cmd or Uninstall.cmd, which run it under any script policy, or
+#        powershell -ExecutionPolicy Bypass -File install.ps1 [-Remove]
 param([switch]$Remove)
 
 $target = "$env:LOCALAPPDATA\Programs\MarkdownViewer"
