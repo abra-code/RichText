@@ -1,13 +1,14 @@
-# Preview/Windows/install.ps1 - puts the built Markdown preview and the viewer into Explorer for the current user.
-# Usage: Install.cmd or Uninstall.cmd, which run it under any script policy, or
-#        powershell -ExecutionPolicy Bypass -File install.ps1 [-Remove]
+# Preview/Windows/setup/install.ps1 - puts the built Markdown preview and the viewer into Explorer for the current user.
+# Usage: Install.cmd or Uninstall.cmd in the folder above, which run it under any script policy, or
+#        powershell -ExecutionPolicy Bypass -File setup\install.ps1 [-Remove]
 param([switch]$Remove)
 
 $target = "$env:LOCALAPPDATA\Programs\MarkdownViewer"
 $library = "$target\MarkdownPreview.dll"
-# In a release package the built files lie beside this script.
-$built = "$PSScriptRoot\MarkdownViewer"
-if (-not (Test-Path $built)) { $built = "$PSScriptRoot\build\out" }
+# In a release package the built files lie beside the setup folder.
+$folder = Split-Path $PSScriptRoot
+$built = "$folder\MarkdownViewer"
+if (-not (Test-Path $built)) { $built = "$folder\build\out" }
 # Explorer lists the programs registered here under Open With.
 $entry = "HKCU:\Software\Classes\Applications\MarkdownViewer.exe"
 

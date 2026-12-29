@@ -23,11 +23,12 @@ if ($LASTEXITCODE -ne 0) { Stop-Package "the build failed" }
 $stage = "$PSScriptRoot\build\$name"
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 if (Test-Path $stage) { Stop-Package "cannot replace $stage" }
-New-Item -ItemType Directory -Force -Path $stage, $Output | Out-Null
+New-Item -ItemType Directory -Force -Path $stage, "$stage\setup", $Output | Out-Null
 Copy-Item -Recurse "$PSScriptRoot\build\out" "$stage\MarkdownViewer"
-Copy-Item "$PSScriptRoot\install.ps1", "$PSScriptRoot\Install.cmd", "$PSScriptRoot\Uninstall.cmd" $stage
+Copy-Item "$PSScriptRoot\Install.cmd", "$PSScriptRoot\Uninstall.cmd" $stage
+Copy-Item "$PSScriptRoot\setup\install.ps1" "$stage\setup"
 (Get-Content "$PSScriptRoot\README.txt") -replace "@VERSION@", $version -replace "@ARCH@", $Architecture | Set-Content -Encoding ascii "$stage\README.txt"
-foreach ($file in "install.ps1", "Install.cmd", "Uninstall.cmd", "README.txt", "MarkdownViewer\MarkdownViewer.exe", "MarkdownViewer\MarkdownPreview.dll", "MarkdownViewer\page\web\richtext\src\richtext.css") {
+foreach ($file in "setup\install.ps1", "Install.cmd", "Uninstall.cmd", "README.txt", "MarkdownViewer\MarkdownViewer.exe", "MarkdownViewer\MarkdownPreview.dll", "MarkdownViewer\page\web\richtext\src\richtext.css") {
     if (-not (Test-Path "$stage\$file")) { Stop-Package "$file was not copied" }
 }
 $zip = "$Output\$name.zip"

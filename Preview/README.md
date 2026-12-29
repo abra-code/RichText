@@ -43,7 +43,7 @@ powershell -ExecutionPolicy Bypass -File Preview\Windows\build.ps1
 Preview\Windows\Install.cmd
 ```
 
-The first builds with Visual Studio's C++ tools and fetches Microsoft's WebView2 package from nuget.org once. The second installs for the current user, without an administrator, and `Uninstall.cmd` takes everything out. Both run `install.ps1`, which Windows' default script policy refuses to start by itself. The release zip has them for a double-click. In Explorer, turn on View, Show, Preview pane. MarkdownViewer is under Open with.
+The first builds with Visual Studio's C++ tools and fetches Microsoft's WebView2 package from nuget.org once. The second installs for the current user, without an administrator, and `Uninstall.cmd` takes everything out. Both run `setup\install.ps1`, which Windows' default script policy refuses to start by itself. The release zip has them for a double-click. In Explorer, turn on View, Show, Preview pane. MarkdownViewer is under Open with.
 
 - The WebView2 Runtime must be there, as it is on Windows 11.
 - Since the updates of October 2025, Explorer previews no file that carries the mark of the web, whatever the handler. For a downloaded file, choose Unblock in its Properties.

@@ -14,8 +14,6 @@ keep it if you want to use Uninstall.cmd.
 
 - The WebView2 Runtime must be there, as it is on Windows 11.
 - The programs are not signed, so Windows may warn about them: choose More info, then Run anyway.
-- "Running scripts is disabled on this system" means that install.ps1 was started by itself. Use Install.cmd: Windows
-  refuses .ps1 files unless its settings are changed.
 - Explorer previews no file that carries the mark of the web. For a downloaded file, choose Unblock in its Properties.
 - If PowerToys previews Markdown, turn that off in its settings, under File Explorer add-ons.
 
