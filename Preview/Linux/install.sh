@@ -21,14 +21,18 @@ sushi_is_installed() {
     [ -e /usr/share/dbus-1/services/org.gnome.NautilusPreviewer.service ] || [ -e /usr/local/share/dbus-1/services/org.gnome.NautilusPreviewer.service ]
 }
 
-# Sets install_command to what installs Sushi here, or to nothing on a system this script does not know.
+# Sets install_command to what installs Sushi here, or to nothing on a system this script does not know, and
+# refresh_command to what must run before it: apt asks for the versions in its list of packages, and with an old list
+# those are gone from the server ("404 Not Found"). dnf and zypper bring their lists up to date by themselves.
 # Sushi draws the preview with WebKitGTK, which its package brings along, except on Arch, where it is optional.
 find_install_command() {
     install_command=()
+    refresh_command=()
     if [ -e /run/ostree-booted ]; then
         return   # such as Fedora Silverblue, whose system is changed in another way
     fi
     if [ -x /usr/bin/apt-get ]; then
+        refresh_command=(/usr/bin/apt-get update)
         install_command=(/usr/bin/apt-get install gnome-sushi)
     elif [ -x /usr/bin/dnf ]; then
         install_command=(/usr/bin/dnf install sushi)
@@ -49,13 +53,20 @@ offer_sushi() {
         return
     fi
     # Shown as one would type it, without the folder of the tool.
+    local sudo=""
+    if [ -x /usr/bin/sudo ]; then
+        sudo="sudo "
+    fi
     local shown="${install_command[*]}"
-    shown="${shown#/usr/bin/}"
-    if [ ! -x /usr/bin/sudo ]; then
+    shown="$sudo${shown#/usr/bin/}"
+    if [ "${#refresh_command[@]}" -gt 0 ]; then
+        local refresh="${refresh_command[*]}"
+        shown="$sudo${refresh#/usr/bin/} && $shown"
+    fi
+    if [ -z "$sudo" ]; then
         printf 'To install it, run this as root:\n    %s\n' "$shown"
         return
     fi
-    shown="sudo $shown"
     if [ ! -t 0 ] || [ ! -t 1 ]; then
         printf 'To install it, run:\n    %s\n' "$shown"
         return
@@ -70,14 +81,16 @@ offer_sushi() {
             return
             ;;
     esac
+    if [ "${#refresh_command[@]}" -gt 0 ]; then
+        # Its failure is no reason to stop: one source of packages that does not answer, perhaps not the one with Sushi,
+        # makes it fail.
+        /usr/bin/sudo "${refresh_command[@]}"
+    fi
     /usr/bin/sudo "${install_command[@]}"
     local status=$?
     printf '\n'
     if [ "$status" -ne 0 ] || ! sushi_is_installed; then
         printf 'Sushi was not installed (status %d). To try again, run:\n    %s\n' "$status" "$shown"
-        if [ -x /usr/bin/apt-get ]; then
-            printf 'If the package was not found, run "sudo apt-get update" first.\n'
-        fi
     fi
 }
 

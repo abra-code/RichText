@@ -19,7 +19,7 @@ Sushi is the GNOME program that shows a file when you press Space in Files. Many
 and without it Space does nothing. If it is missing, install.sh offers to install it. That changes the system, so it
 asks for your password. To install it yourself:
 
-  Debian, Ubuntu:   sudo apt-get install gnome-sushi
+  Debian, Ubuntu:   sudo apt-get update && sudo apt-get install gnome-sushi
   Fedora:           sudo dnf install sushi
   openSUSE:         sudo zypper install sushi
   Arch Linux:       sudo pacman -S --needed sushi webkitgtk-6.0

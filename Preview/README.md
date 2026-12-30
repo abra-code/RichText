@@ -38,7 +38,7 @@ The preview on Space works in GNOME Files only, and it needs [Sushi](https://git
 
 | System | Command |
 |---|---|
-| Debian, Ubuntu | `sudo apt-get install gnome-sushi` |
+| Debian, Ubuntu | `sudo apt-get update && sudo apt-get install gnome-sushi` |
 | Fedora | `sudo dnf install sushi` |
 | openSUSE | `sudo zypper install sushi` |
 | Arch Linux | `sudo pacman -S --needed sushi webkitgtk-6.0` |
