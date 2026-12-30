@@ -101,7 +101,7 @@ status=$?
 if [ "$status" -ne 0 ] || [ -z "$version" ]; then
     fail 'the app has no version'
 fi
-zip="$output/MarkdownViewer-$version-macos.zip"
+zip="$output/MarkdownViewer-$version-macOS.zip"
 
 make_zip() {
     /bin/rm -f "$1"

@@ -64,9 +64,9 @@ The first builds with Visual Studio's C++ tools and fetches Microsoft's WebView2
 
 ## Releases
 
-The version is `MARKETING_VERSION` in `Apple/project.yml`, for all three systems. After a change of it, run `xcodegen generate`.
+MarkdownViewer has the version of the RichText library, whose release tags are the plain version, such as `0.7.5`. It is `MARKETING_VERSION` in `Apple/project.yml`, for all three systems.
 
-1. Tag the commit `MarkdownViewer-` and the version, such as `MarkdownViewer-0.1.0`, and make a GitHub release of the tag, a draft if it is not to be seen yet. The plain version tags belong to the RichText library.
+1. Set `MARKETING_VERSION` to the version of the coming tag, run `xcodegen generate` in `Apple`, and commit. Then tag that commit, and make a GitHub release of the tag, a draft if it is not to be seen yet.
 2. In Actions, run MarkdownViewer Release with the tag and "attach". It makes the Linux and Windows packages, for Intel and Arm, and adds them to the release. Run it with a branch and without "attach" for a trial.
 3. On a Mac, run `Apple/release.sh` as above, and add its zip to the release by hand. `SHA256SUMS` lists the Linux and Windows packages only.
 

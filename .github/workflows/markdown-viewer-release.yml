@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: 'Tag to build, such as MarkdownViewer-0.1.0, or a branch for a trial'
+        description: 'Tag to build, such as 0.7.5, or a branch for a trial'
         required: true
         type: string
       attach:
@@ -58,8 +58,8 @@ jobs:
           fi
           /usr/bin/git show-ref --verify --quiet "refs/tags/$REF"
           tagged=$?
-          if [ "$tagged" -eq 0 ] && [ "$REF" != "MarkdownViewer-$version" ]; then
-            echo "::error::the tag $REF does not match the version in Preview/Apple/project.yml (expected MarkdownViewer-$version)"
+          if [ "$tagged" -eq 0 ] && [ "$REF" != "$version" ]; then
+            echo "::error::the tag $REF does not match the version in Preview/Apple/project.yml (expected $version)"
             exit 1
           fi
           if [ "$tagged" -ne 0 ] && [ "$ATTACH" = true ]; then
