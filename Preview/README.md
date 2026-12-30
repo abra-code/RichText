@@ -32,7 +32,18 @@ Quick Look lets the extension read the previewed file only, so pictures beside t
 
 ## Linux
 
-`Preview/Linux/install.sh` puts the viewer into Sushi for the current user, and `install.sh --remove` takes it out. Sushi up to 50 needs WebKitGTK 4.1 for it, and Sushi 51 or later WebKitGTK 6.0; `Preview/Linux/sushi` has a viewer for each.
+The preview on Space works in GNOME Files only, and it needs [Sushi](https://gitlab.gnome.org/GNOME/sushi), the GNOME program that shows a file when you press Space there. Many systems do not install Sushi by default, and without it Space does nothing. In other file managers, such as Dolphin, Thunar and Nemo, right-click the file and use Open With MarkdownViewer.
+
+`Preview/Linux/install.sh` puts the viewer into Sushi for the current user, and `install.sh --remove` takes it out. When Sushi is missing, the script offers to install it. By hand:
+
+| System | Command |
+|---|---|
+| Debian, Ubuntu | `sudo apt-get install gnome-sushi` |
+| Fedora | `sudo dnf install sushi` |
+| openSUSE | `sudo zypper install sushi` |
+| Arch Linux | `sudo pacman -S --needed sushi webkitgtk-6.0` |
+
+Sushi up to 50 needs WebKitGTK 4.1 for the preview, and Sushi 51 or later WebKitGTK 6.0; without it the file shows as plain text. `Preview/Linux/sushi` has a viewer for each.
 
 `Preview/Linux/Viewer/install.sh` builds MarkdownViewer and adds it to Open With in Files, also for the current user; `--remove` takes it out. It needs Swift and the development packages of GTK 4 and libsoup 3, and draws with RichText's own GTK view. The viewer shows pictures beside the file; the preview does not.
 

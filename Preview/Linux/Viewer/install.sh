@@ -39,7 +39,7 @@ if [ "${1:-}" = "--remove" ]; then
         exit 1
     fi
     refresh
-    printf 'Removed.\n'
+    printf 'Removed MarkdownViewer.\n'
     exit 0
 fi
 
@@ -118,4 +118,4 @@ if [ "$program_status" -ne 0 ] || [ "$icon_status" -ne 0 ] || [ "$entry_status" 
     exit 1
 fi
 refresh
-printf 'Installed. In Files, use Open With on a Markdown file, or run %s FILE.md\n' "$program"
+printf 'Installed MarkdownViewer. In your file manager, right-click a Markdown file and use Open With MarkdownViewer.\nIn a terminal: %s FILE.md\n\n' "$program"
