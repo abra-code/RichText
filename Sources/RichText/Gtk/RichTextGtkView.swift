@@ -110,8 +110,8 @@ public final class RichTextGtkView {
 
     public init(document: RichTextDocument, theme: RichTextTheme = .default,
                 remoteImages: RichTextRemoteImages = .automatic,
-                remoteImageRule: (@MainActor (URL) -> RichTextRemoteImages?)? = nil,
-                localImages: (@MainActor (URL) -> RichTextRemoteImages)? = nil) {
+                localImages: (@MainActor (URL) -> RichTextRemoteImages)? = nil,
+                remoteImageRule: (@MainActor (URL) -> RichTextRemoteImages?)? = nil) {
         self.document = document
         self.theme = theme
         self.remoteImages = remoteImages
@@ -135,10 +135,10 @@ public final class RichTextGtkView {
     /// it they cannot load.
     public convenience init(markdown: String, baseURL: URL? = nil, theme: RichTextTheme = .default,
                             remoteImages: RichTextRemoteImages = .automatic,
-                            remoteImageRule: (@MainActor (URL) -> RichTextRemoteImages?)? = nil,
-                            localImages: (@MainActor (URL) -> RichTextRemoteImages)? = nil) {
+                            localImages: (@MainActor (URL) -> RichTextRemoteImages)? = nil,
+                            remoteImageRule: (@MainActor (URL) -> RichTextRemoteImages?)? = nil) {
         self.init(document: Self.parse(markdown, baseURL: baseURL), theme: theme, remoteImages: remoteImages,
-                  remoteImageRule: remoteImageRule, localImages: localImages)
+                  localImages: localImages, remoteImageRule: remoteImageRule)
     }
 
     /// Shows `markdown`, parsed, with relative image paths resolved against `baseURL` as in `init(markdown:)`.
