@@ -24,11 +24,13 @@ import AppKit
 import UIKit
 #endif
 
-/// When the images of a view load: the remote ones by one rule, each local one by its own (`local`), and one that is in
-/// neither at once. The host's rule for local images is asked for each of them when a view is made or updated, so that
-/// two policies compare, and an update that changes nothing starts nothing.
+/// When the images of a view load: the remote ones by one rule, unless the host's rule for single remote images says
+/// otherwise of one (`remoteByURL`), each local one by its own (`local`), and one that is in neither at once. The host's
+/// rules are asked for each image when a view is made or updated, so that two policies compare, and an update that
+/// changes nothing starts nothing.
 struct RichTextImagePolicy: Equatable {
     var remote: RichTextRemoteImages = .automatic
+    var remoteByURL: [URL: RichTextRemoteImages] = [:]
     var local: [URL: RichTextRemoteImages] = [:]
 
     init(remote: RichTextRemoteImages = .automatic) {
@@ -36,20 +38,28 @@ struct RichTextImagePolicy: Equatable {
     }
 
     @MainActor
-    init(remote: RichTextRemoteImages, local rule: (@MainActor (URL) -> RichTextRemoteImages)?, in content: NSAttributedString) {
+    init(remote: RichTextRemoteImages, remoteRule: (@MainActor (URL) -> RichTextRemoteImages?)? = nil,
+         local rule: (@MainActor (URL) -> RichTextRemoteImages)?, in content: NSAttributedString) {
         self.remote = remote
-        guard let rule else {
+        guard rule != nil || remoteRule != nil else {
             return
         }
         content.enumerateAttribute(.attachment, in: NSRange(location: 0, length: content.length)) { value, _, _ in
-            if let url = (value as? RichTextImageAttachment)?.url, RichTextURLPolicy.isLocalImage(url), local[url] == nil {
-                local[url] = rule(url)
+            guard let url = (value as? RichTextImageAttachment)?.url else {
+                return
+            }
+            if RichTextURLPolicy.isLocalImage(url) {
+                if let rule, local[url] == nil {
+                    local[url] = rule(url)
+                }
+            } else if RichTextURLPolicy.isRemoteImage(url), let remoteRule, remoteByURL[url] == nil {
+                remoteByURL[url] = remoteRule(url)
             }
         }
     }
 
     func mode(for url: URL) -> RichTextRemoteImages {
-        RichTextURLPolicy.isRemoteImage(url) ? remote : local[url] ?? .automatic
+        RichTextURLPolicy.isRemoteImage(url) ? remoteByURL[url] ?? remote : local[url] ?? .automatic
     }
 }
 

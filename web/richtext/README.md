@@ -21,6 +21,8 @@ runs in a browser and in Node, and uses only the JavaScript standard library.
   shows images at their natural size, scaled down only to the column (320 in a table cell), holds remote images
   under "onClick" (a button naming the host) or "never", and shows the placeholders while an image loads or after it
   fails. `localImages(address)` in its options says the same of each `file:` image, which loads at once without it.
+  `remoteImageRule(address)` answers for single remote images in the place of `remoteImages`, and leaves one to it by
+  returning nothing.
   Every image is fetched with no referrer.
 - `src/rendering/RichTextSyntaxTokenizer.js`: the syntax colors of fenced code blocks (keywords, strings, numbers,
   comments) by the language of the block, a port of `RichTextSyntaxTokenizer.swift`. The renderer colors every code

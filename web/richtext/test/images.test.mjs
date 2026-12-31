@@ -319,6 +319,34 @@ test("the rule for local images is asked for each of them", () => {
     assert.deepEqual(asked, ["file:///x/asked.png", "file:///x/refused.png", "file:///x/shown.png"]);
 });
 
+test("the rule for remote images answers for single ones", () => {
+    const asked = [];
+    const make = createImageMaker({
+        remoteImages: "onClick",
+        remoteImageRule: (address) => {
+            asked.push(address);
+            return address.includes("known.example") ? "automatic" : address.includes("refused.example") ? "never" : undefined;
+        },
+    });
+    const document = createStubDocument();
+    const drawn = (url) => make({ alt: "a", url, inTableCell: false, document }).childNodes[0].textContent;
+    assert.equal(drawn("https://known.example/c.png"), "a");
+    assert.equal(drawn("https://refused.example/c.png"), "aNot loaded from refused.example: remote images are off");
+    assert.match(drawn("https://other.example/c.png"), /load from other\.example/);
+    assert.equal(drawn("file:///x/a.png"), "a");
+    assert.equal(asked.length, 3, "only a remote image is asked about");
+});
+
+test("a rule for remote images that fails cannot loosen the setting", () => {
+    for (const remoteImageRule of [() => "always", () => { throw new Error("broken"); }]) {
+        const document = createStubDocument();
+        const drawn = (remoteImages) => createImageMaker({ remoteImages, remoteImageRule })(
+            { alt: "a", url: "https://charts.example/c.png", inTableCell: false, document }).childNodes[0].textContent;
+        assert.match(drawn("automatic"), /load from charts\.example/);
+        assert.match(drawn("never"), /remote images are off/);
+    }
+});
+
 test("a rule for local images that fails or says nothing holds the image", () => {
     for (const localImages of [() => undefined, () => null, () => { throw new Error("broken"); }]) {
         const document = createStubDocument();

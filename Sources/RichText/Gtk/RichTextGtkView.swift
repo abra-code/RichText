@@ -51,11 +51,20 @@ public final class RichTextGtkView {
         }
     }
 
+    /// Asked about each remote (http, https) image. Its answer takes the place of `remoteImages` for that image; nil
+    /// leaves the image to `remoteImages`. For the images of servers the host knows. Pass it to init so it holds from the
+    /// first load: an image that has begun to load goes on.
+    public var remoteImageRule: (@MainActor (URL) -> RichTextRemoteImages?)? {
+        didSet {
+            startImages()
+        }
+    }
+
     private func startImages() {
         for slot in imageSlots {
             var policy = RichTextRemoteImages.automatic
             if let url = slot.url {
-                policy = RichTextURLPolicy.isRemoteImage(url) ? remoteImages
+                policy = RichTextURLPolicy.isRemoteImage(url) ? remoteImageRule?(url) ?? remoteImages
                     : RichTextURLPolicy.isLocalImage(url) ? localImages?(url) ?? .automatic : .automatic
             }
             slot.start(policy: policy)
@@ -101,10 +110,12 @@ public final class RichTextGtkView {
 
     public init(document: RichTextDocument, theme: RichTextTheme = .default,
                 remoteImages: RichTextRemoteImages = .automatic,
+                remoteImageRule: (@MainActor (URL) -> RichTextRemoteImages?)? = nil,
                 localImages: (@MainActor (URL) -> RichTextRemoteImages)? = nil) {
         self.document = document
         self.theme = theme
         self.remoteImages = remoteImages
+        self.remoteImageRule = remoteImageRule
         self.localImages = localImages
         let made = RichTextGtkDecoratedTextView.make()
         g_object_ref_sink(UnsafeMutableRawPointer(made))
@@ -124,9 +135,10 @@ public final class RichTextGtkView {
     /// it they cannot load.
     public convenience init(markdown: String, baseURL: URL? = nil, theme: RichTextTheme = .default,
                             remoteImages: RichTextRemoteImages = .automatic,
+                            remoteImageRule: (@MainActor (URL) -> RichTextRemoteImages?)? = nil,
                             localImages: (@MainActor (URL) -> RichTextRemoteImages)? = nil) {
         self.init(document: Self.parse(markdown, baseURL: baseURL), theme: theme, remoteImages: remoteImages,
-                  localImages: localImages)
+                  remoteImageRule: remoteImageRule, localImages: localImages)
     }
 
     /// Shows `markdown`, parsed, with relative image paths resolved against `baseURL` as in `init(markdown:)`.

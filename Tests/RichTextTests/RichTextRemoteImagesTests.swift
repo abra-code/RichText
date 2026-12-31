@@ -144,6 +144,25 @@ final class RichTextRemoteImagesTests: XCTestCase {
         XCTAssertEqual(urls.map(RichTextImageLoading.isFetching), [true, true, false, true])
     }
 
+    func testTheRuleForRemoteImagesAnswersForSingleOnes() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let urls = [remoteURL(), remoteURL(), remoteURL(), folder.appendingPathComponent("local.png")]
+        let attachments = urls.map { RichTextImageAttachment(alt: "", url: $0) }
+        let text = content(attachments)
+        var asked: [URL] = []
+        let policy = RichTextImagePolicy(remote: .onClick, remoteRule: { url in
+            asked.append(url)
+            return url == urls[0] ? .automatic : url == urls[1] ? .never : nil
+        }, local: nil, in: text)
+        XCTAssertEqual(asked, Array(urls.prefix(3)), "only a remote image is asked about")
+        XCTAssertEqual(urls.map(policy.mode(for:)), [.automatic, .never, .onClick, .automatic])
+        RichTextImageLoading.startLoading(in: text, images: policy) {}
+        XCTAssertEqual(attachments.map(\.hold), [.none, .off, .awaitingClick, .none])
+        XCTAssertEqual(urls.prefix(3).map(RichTextImageLoading.isFetching), [true, false, false])
+        XCTAssertNotEqual(policy, RichTextImagePolicy(remote: .onClick), "an answer of the rule changes the policy")
+        XCTAssertEqual(RichTextImagePolicy(remote: .onClick, remoteRule: { _ in nil }, local: nil, in: text), RichTextImagePolicy(remote: .onClick))
+    }
+
     func testARefusedLocalImageDoesNotShowFromTheCache() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

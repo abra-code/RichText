@@ -43,6 +43,7 @@ public struct RichText: View {
     private var highlights: RichTextHighlights?
     private var remoteImages: RichTextRemoteImages = .automatic
     private var localImages: (@MainActor (URL) -> RichTextRemoteImages)?
+    private var remoteImageRule: (@MainActor (URL) -> RichTextRemoteImages?)?
     private var revealsCurrentMatch = false
     // Told when the keyboard focus enters or leaves the text view (RichText.find(_:) sets it).
     private var focusChanged: (@MainActor (Bool) -> Void)?
@@ -100,6 +101,18 @@ public struct RichText: View {
     public func remoteImages(_ policy: RichTextRemoteImages) -> RichText {
         var copy = self
         copy.remoteImages = policy
+        return copy
+    }
+
+    /// Returns a copy that asks `rule` about each remote (http / https) image. Its answer takes the place of
+    /// `remoteImages` for that image; nil leaves the image to `remoteImages`. A host uses it to let the images of
+    /// servers it knows load at once where the others wait for a click, or to refuse single ones. An answer of
+    /// `.automatic` makes this device send a request to that address as soon as the document renders, with whatever
+    /// the writer of the Markdown put into it, so give it only for servers that may learn that. Like the rest of a
+    /// view it is asked again on an update.
+    public func remoteImageRule(_ rule: (@MainActor (URL) -> RichTextRemoteImages?)?) -> RichText {
+        var copy = self
+        copy.remoteImageRule = rule
         return copy
     }
 
@@ -189,7 +202,7 @@ public struct RichText: View {
     }
 
     private var imagePolicy: RichTextImagePolicy {
-        RichTextImagePolicy(remote: remoteImages, local: localImages, in: attributed)
+        RichTextImagePolicy(remote: remoteImages, remoteRule: remoteImageRule, local: localImages, in: attributed)
     }
 
     // What a link does: the openLink action, else SwiftUI's openURL; nothing in a disabled view.
